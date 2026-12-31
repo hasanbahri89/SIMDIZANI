@@ -658,26 +658,36 @@ const SHEET_NAME = 'DataAlumni';
 const FOLDER_ID = '12vVzYFwE_123pU9IffNccXDev1dJ-Q61'; // ID Folder Google Drive Arsip PDF
 
 function doGet(e) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
-  if (!sheet) {
-    return ContentService.createTextOutput(JSON.stringify({ status: 'error', message: 'Sheet DataAlumni tidak ditemukan' }))
-      .setMimeType(ContentService.MimeType.JSON);
-  }
-  const rows = sheet.getDataRange().getValues();
-  const headers = rows.shift();
-  const data = rows.filter(r => r[0] !== '').map(row => {
-    let obj = {};
-    headers.forEach((h, i) => obj[h] = row[i]);
-    return obj;
-  });
-  return ContentService.createTextOutput(JSON.stringify({ status: 'success', data: data }))
-    .setMimeType(ContentService.MimeType.JSON);
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheetAlumni = ss.getSheetByName(SHEET_NAME);
+  const sheetAdmin = ss.getSheetByName('DataAdmin');
+
+  const readSheet = (sh) => {
+    if (!sh) return [];
+    const rows = sh.getDataRange().getValues();
+    if (rows.length <= 1) return [];
+    const headers = rows.shift();
+    return rows.filter(r => r[0] !== '').map(row => {
+      let obj = {};
+      headers.forEach((h, i) => obj[h] = row[i]);
+      return obj;
+    });
+  };
+
+  return ContentService.createTextOutput(JSON.stringify({
+    status: 'success',
+    data: readSheet(sheetAlumni),
+    admins: readSheet(sheetAdmin)
+  })).setMimeType(ContentService.MimeType.JSON);
 }
 
 function doPost(e) {
   const body = JSON.parse(e.postData.contents);
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEET_NAME);
+  const sheetAdmin = ss.getSheetByName('DataAdmin') || ss.insertSheet('DataAdmin');
 
+  // === SINKRONISASI DATA ALUMNI & UPLOAD PDF KE DRIVE ===
   if (body.action === 'addAlumni' || body.action === 'syncAlumni') {
     let ijazahUrl = body.ijazahUrl || '';
     let transkripUrl = body.transkripUrl || '';
@@ -721,6 +731,33 @@ function doPost(e) {
       }
     }
     return ContentService.createTextOutput(JSON.stringify({ status: 'deleted', nisn: body.nisn }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  // === SINKRONISASI DATA AKUN ADMIN ===
+  if (body.action === 'addAdmin' && body.admin) {
+    if (sheetAdmin.getLastRow() === 0) {
+      sheetAdmin.appendRow(['name', 'username', 'password', 'role', 'updatedAt']);
+    }
+    sheetAdmin.appendRow([
+      body.admin.name,
+      body.admin.username,
+      body.admin.password,
+      body.admin.role,
+      new Date()
+    ]);
+    return ContentService.createTextOutput(JSON.stringify({ status: 'admin_saved' }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (body.action === 'deleteAdmin' && body.username) {
+    const rows = sheetAdmin.getDataRange().getValues();
+    for (let i = rows.length - 1; i >= 1; i--) {
+      if (String(rows[i][1]).trim().toLowerCase() === String(body.username).trim().toLowerCase()) {
+        sheetAdmin.deleteRow(i + 1);
+      }
+    }
+    return ContentService.createTextOutput(JSON.stringify({ status: 'admin_deleted' }))
       .setMimeType(ContentService.MimeType.JSON);
   }
 }</pre>
@@ -1055,7 +1092,7 @@ function doPost(e) {
 
         // Konfigurasi Default Google Workspace via URL di dalam script
         const GOOGLE_WORKSPACE_CONFIG = {
-            scriptUrl: 'https://script.google.com/macros/s/AKfycbzVlvPeROxgCB_WNU-lFOJN8FRbw4qCgpjOReBLwUG1oR3QFqRrA5V0FbjU962MXVnPVw/exec',     // Contoh: 'https://script.google.com/macros/s/AKfycb.../exec'
+            scriptUrl: 'https://script.google.com/macros/s/AKfycbxdxY3Kc9A-xi_do9XBRJCz8kJNk4sJff1uig40sqcZTQKMmcOf15BOS-C7xi2K2I1TKA/exec',     // Contoh: 'https://script.google.com/macros/s/AKfycb.../exec'
             driveFolderId: 'https://drive.google.com/drive/folders/12vVzYFwE_123pU9IffNccXDev1dJ-Q61?usp=sharing', // Contoh: '1A2B3C4D5E6F7G8H9I0J'
             sheetId: 'https://docs.google.com/spreadsheets/d/1VB8mmq4RvRgyxH8EHxqlEAHPIbmBYS_Z4OCaWC2ULWM/edit?usp=sharing'        // Contoh: '1XyZ987654321AbCdEf'
         };
@@ -1174,6 +1211,22 @@ function doPost(e) {
                         }
                     }
                     if (showNotif) showToast('Data berhasil disinkronkan secara real-time dari Google Sheets!', 'success');
+                }
+                if (json && json.status === 'success' && Array.isArray(json.admins) && json.admins.length > 0) {
+                    const cloudAdmins = json.admins.map(adm => ({
+                        name: String(adm.name || '').trim(),
+                        username: String(adm.username || '').trim(),
+                        password: String(adm.password || ''),
+                        role: String(adm.role || 'Operator TU'),
+                        isDefault: String(adm.role || '') === 'Super Admin'
+                    })).filter(a => a.username);
+                    if (cloudAdmins.length > 0) {
+                        // Pastikan Super Admin default tetap tersedia jika belum ada di cloud
+                        const hasSuper = cloudAdmins.some(a => a.username === 'admin');
+                        adminUsers = hasSuper ? cloudAdmins : [...DEFAULT_ADMINS, ...cloudAdmins];
+                        saveAdminsToStorage();
+                        renderAdminUsersTable();
+                    }
                 }
             } catch (err) {
                 if (showNotif) showToast('Sinkronisasi real-time dibatasi CORS browser, menggunakan data lokal sementara.', 'info');
@@ -1561,6 +1614,21 @@ function doPost(e) {
             renderAdminUsersTable();
             document.getElementById('addAdminForm').reset();
             showToast(`Admin "${name}" (@${username}) berhasil ditambahkan!`, 'success');
+
+            // Sinkronisasi otomatis akun Admin baru ke Google Spreadsheet
+            if (cloudConfig.scriptUrl && cloudConfig.scriptUrl.startsWith('http')) {
+                fetch(cloudConfig.scriptUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'addAdmin',
+                        admin: { name, username, password, role }
+                    })
+                }).then(() => {
+                    showToast('Akun admin disinkronkan ke Google Spreadsheet!', 'info');
+                }).catch(() => {});
+            }
         }
 
         function deleteAdminUser(index) {
@@ -1579,74 +1647,93 @@ function doPost(e) {
             saveAdminsToStorage();
             renderAdminUsersTable();
             showToast(`Akun admin "${target.name}" telah dihapus.`, 'info');
+
+            // Hapus akun Admin secara otomatis dari Google Spreadsheet
+            if (cloudConfig.scriptUrl && cloudConfig.scriptUrl.startsWith('http')) {
+                fetch(cloudConfig.scriptUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'deleteAdmin', username: target.username })
+                }).catch(() => {});
+            }
         }
 
+        // ========== FUNGSI TABEL, FILTER, MODAL & EKSPOR ARSIP ALUMNI ==========
         function populateYearFilter() {
-            const years = [...new Set(alumniData.map(a => a.tahunLulus))].sort((a, b) => b - a);
-            const sel = document.getElementById('adminFilterYear');
-            const currentVal = sel.value;
-            sel.innerHTML = `<option value="">Semua Tahun Lulus</option>` + years.map(y => `<option value="${y}">${y}</option>`).join('');
-            sel.value = currentVal;
-        }
-
-        function updateAdminStats() {
-            document.getElementById('statTotalAlumni').textContent = alumniData.length;
-            document.getElementById('statTotalIjazah').textContent = alumniData.filter(a => !!a.ijazahUrl).length;
-            document.getElementById('statTotalTranskrip').textContent = alumniData.filter(a => !!a.transkripUrl).length;
+            const select = document.getElementById('adminFilterYear');
+            if (!select) return;
+            const currentVal = select.value;
+            const years = [...new Set(alumniData.map(a => String(a.tahunLulus || '').trim()).filter(Boolean))].sort((a, b) => b - a);
+            select.innerHTML = `<option value="">Semua Tahun Lulus</option>` +
+                years.map(y => `<option value="${y}">${y}</option>`).join('');
+            if (years.includes(currentVal)) select.value = currentVal;
         }
 
         function renderAdminTable() {
-            updateAdminStats();
-            const q = (document.getElementById('adminSearchInput').value || '').toLowerCase();
-            const year = document.getElementById('adminFilterYear').value;
-
-            const filtered = alumniData.filter(a => {
-                const matchText = a.nama.toLowerCase().includes(q) || a.nisn.includes(q) || a.noSeri.toLowerCase().includes(q);
-                const matchYear = !year || String(a.tahunLulus) === String(year);
-                return matchText && matchYear;
-            });
-
             const tbody = document.getElementById('adminTableBody');
             const emptyState = document.getElementById('adminEmptyState');
+            if (!tbody) return;
+
+            const q = (document.getElementById('adminSearchInput')?.value || '').toLowerCase().trim();
+            const yearFilter = document.getElementById('adminFilterYear')?.value || '';
+
+            // Update statistik ringkasan
+            const elTotal = document.getElementById('statTotalAlumni');
+            const elIjazah = document.getElementById('statTotalIjazah');
+            const elTranskrip = document.getElementById('statTotalTranskrip');
+            if (elTotal) elTotal.textContent = alumniData.length;
+            if (elIjazah) elIjazah.textContent = alumniData.filter(a => a.ijazahUrl).length;
+            if (elTranskrip) elTranskrip.textContent = alumniData.filter(a => a.transkripUrl).length;
+
+            const filtered = alumniData.map((item, idx) => ({ item, idx })).filter(({ item }) => {
+                const matchYear = !yearFilter || String(item.tahunLulus) === yearFilter;
+                const matchSearch = !q ||
+                    (item.nama || '').toLowerCase().includes(q) ||
+                    (item.nisn || '').toLowerCase().includes(q) ||
+                    (item.noSeri || '').toLowerCase().includes(q);
+                return matchYear && matchSearch;
+            });
 
             if (filtered.length === 0) {
                 tbody.innerHTML = '';
-                emptyState.classList.remove('hidden');
+                if (emptyState) emptyState.classList.remove('hidden');
                 return;
             }
-            emptyState.classList.add('hidden');
+            if (emptyState) emptyState.classList.add('hidden');
 
-            tbody.innerHTML = filtered.map(a => {
-                const realIdx = alumniData.findIndex(item => item.nisn === a.nisn);
+            tbody.innerHTML = filtered.map(({ item, idx }) => {
+                const hasIjazah = !!item.ijazahUrl;
+                const hasTranskrip = !!item.transkripUrl;
                 return `
                     <tr class="hover:bg-white/30 transition-colors">
-                        <td class="py-4 px-5">
-                            <p class="font-bold text-slate-800">${a.nama}</p>
+                        <td class="py-3.5 px-5">
+                            <p class="font-bold text-slate-800">${item.nama || '-'}</p>
                         </td>
-                        <td class="py-4 px-4">
-                            <p class="font-mono text-xs font-bold text-slate-700">${a.nisn}</p>
-                            <p class="text-[11px] text-slate-500">${formatDateIndo(a.dob)}</p>
+                        <td class="py-3.5 px-4">
+                            <p class="font-mono text-xs font-bold text-slate-700">${item.nisn || '-'}</p>
+                            <p class="text-[11px] text-slate-500">${formatDateIndo(item.dob)}</p>
                         </td>
-                        <td class="py-4 px-4">
-                            <span class="neu-badge px-2.5 py-0.5 text-[11px] font-bold text-slate-700">${a.tahunLulus}</span>
-                            <span class="text-xs text-slate-500 ml-1">${a.kelas}</span>
+                        <td class="py-3.5 px-4">
+                            <p class="text-xs font-bold text-slate-700">${item.tahunLulus || '-'}</p>
+                            <p class="text-[11px] text-slate-500">Kelas ${item.kelas || '-'}</p>
                         </td>
-                        <td class="py-4 px-4 font-mono text-xs text-teal-700 font-semibold">${a.noSeri}</td>
-                        <td class="py-4 px-4">
-                            <div class="flex items-center justify-center gap-2">
-                                <span title="Ijazah" class="px-2 py-0.5 rounded-md text-[10px] font-bold ${a.ijazahUrl ? 'bg-blue-100 text-blue-700' : 'bg-slate-200 text-slate-400'}">Ijazah</span>
-                                <span title="Transkrip" class="px-2 py-0.5 rounded-md text-[10px] font-bold ${a.transkripUrl ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-400'}">Transkrip</span>
+                        <td class="py-3.5 px-4 font-mono text-xs text-teal-700 font-semibold">${item.noSeri || '-'}</td>
+                        <td class="py-3.5 px-4 text-center">
+                            <div class="inline-flex items-center gap-1.5">
+                                <span class="neu-badge px-2 py-0.5 text-[10px] font-bold ${hasIjazah ? 'text-blue-700' : 'text-slate-400'}">Ijazah</span>
+                                <span class="neu-badge px-2 py-0.5 text-[10px] font-bold ${hasTranskrip ? 'text-emerald-700' : 'text-slate-400'}">Transkrip</span>
                             </div>
                         </td>
-                        <td class="py-4 px-5 text-right">
-                            <div class="inline-flex items-center gap-2">
-                                <button onclick="openPreview('${a.nisn}', 'ijazah')" title="Preview Ijazah" class="neu-btn w-8 h-8 flex items-center justify-center text-teal-700 text-xs">
+                        <td class="py-3.5 px-5 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1.5">
+                                <button onclick="openPreview('${item.nisn}', 'ijazah')" title="Pratinjau Ijazah" class="neu-btn w-8 h-8 inline-flex items-center justify-center text-teal-700 text-xs">
                                     <i class="fa-solid fa-eye"></i>
                                 </button>
-                                <button onclick="openAlumniModal(${realIdx})" title="Edit Data" class="neu-btn w-8 h-8 flex items-center justify-center text-blue-600 text-xs">
+                                <button onclick="openAlumniModal(${idx})" title="Edit Data" class="neu-btn w-8 h-8 inline-flex items-center justify-center text-blue-600 text-xs">
                                     <i class="fa-solid fa-pen"></i>
                                 </button>
-                                <button onclick="deleteAlumni(${realIdx})" title="Hapus Data" class="neu-btn w-8 h-8 flex items-center justify-center text-rose-600 text-xs">
+                                <button onclick="deleteAlumni(${idx})" title="Hapus Data" class="neu-btn w-8 h-8 inline-flex items-center justify-center text-rose-600 text-xs">
                                     <i class="fa-solid fa-trash"></i>
                                 </button>
                             </div>
@@ -1658,22 +1745,25 @@ function doPost(e) {
 
         function openAlumniModal(index = -1) {
             const modal = document.getElementById('alumniModal');
+            const title = document.getElementById('modalTitle');
             document.getElementById('editIndex').value = index;
-            if (index >= 0) {
+
+            if (index >= 0 && alumniData[index]) {
                 const a = alumniData[index];
-                document.getElementById('modalTitle').textContent = 'Edit Data Alumni & Berkas';
-                document.getElementById('fNama').value = a.nama;
-                document.getElementById('fNisn').value = a.nisn;
-                document.getElementById('fDob').value = a.dob;
-                document.getElementById('fTahun').value = a.tahunLulus;
-                document.getElementById('fKelas').value = a.kelas;
-                document.getElementById('fSeri').value = a.noSeri;
+                title.textContent = 'Edit Data Alumni';
+                document.getElementById('fNama').value = a.nama || '';
+                document.getElementById('fNisn').value = a.nisn || '';
+                document.getElementById('fDob').value = a.dob || '';
+                document.getElementById('fTahun').value = a.tahunLulus || '';
+                document.getElementById('fKelas').value = a.kelas || '';
+                document.getElementById('fSeri').value = a.noSeri || '';
                 document.getElementById('fIjazahUrl').value = a.ijazahUrl || '';
                 document.getElementById('fTranskripUrl').value = a.transkripUrl || '';
             } else {
-                document.getElementById('modalTitle').textContent = 'Tambah Data Alumni Baru';
+                title.textContent = 'Tambah Data Alumni';
                 document.getElementById('alumniForm').reset();
             }
+
             modal.classList.remove('hidden');
             modal.classList.add('flex');
         }
@@ -1684,11 +1774,43 @@ function doPost(e) {
             modal.classList.remove('flex');
         }
 
+        function exportCSV() {
+            if (alumniData.length === 0) {
+                showToast('Belum ada data alumni untuk diekspor.', 'error');
+                return;
+            }
+            const header = 'NISN,Nama Lengkap,Tanggal Lahir,Tahun Lulus,Kelas,No Seri Ijazah,Link Ijazah,Link Transkrip\n';
+            const rows = alumniData.map(a =>
+                `"${a.nisn}","${a.nama}","${a.dob}","${a.tahunLulus}","${a.kelas}","${a.noSeri}","${a.ijazahUrl || ''}","${a.transkripUrl || ''}"`
+            ).join('\n');
+            const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `data_alumni_simdizani_${new Date().toISOString().slice(0, 10)}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast('Data alumni berhasil diekspor ke file CSV/Excel!', 'success');
+        }
+
+        let pendingIjazahBase64 = '';
+        let pendingTranskripBase64 = '';
+
         function handleLocalFilePick(input, targetId, label) {
             if (input.files && input.files[0]) {
-                const fileName = input.files[0].name;
+                const file = input.files[0];
+                const fileName = file.name;
                 document.getElementById(targetId).value = `local-upload://${fileName}`;
-                showToast(`File ${label} "${fileName}" dipilih dan siap diunggah.`, 'info');
+                const reader = new FileReader();
+                reader.onload = function(ev) {
+                    const base64 = (ev.target.result || '').split(',')[1] || '';
+                    if (label === 'Ijazah') pendingIjazahBase64 = base64;
+                    if (label === 'Transkrip') pendingTranskripBase64 = base64;
+                };
+                reader.readAsDataURL(file);
+                showToast(`File ${label} "${fileName}" dipilih dan siap diunggah ke Google Drive.`, 'info');
             }
         }
 
@@ -1719,18 +1841,28 @@ function doPost(e) {
             renderAdminTable();
             closeAlumniModal();
 
-            // Kirim data secara real-time ke Google Spreadsheet & Drive via Apps Script
+            // Kirim data + file PDF (Base64) secara real-time ke Google Spreadsheet & Google Drive
             if (cloudConfig.scriptUrl && cloudConfig.scriptUrl.startsWith('http')) {
                 fetch(cloudConfig.scriptUrl, {
                     method: 'POST',
                     mode: 'no-cors',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ action: 'addAlumni', ...record })
+                    body: JSON.stringify({
+                        action: 'addAlumni',
+                        ...record,
+                        ijazahBase64: pendingIjazahBase64,
+                        transkripBase64: pendingTranskripBase64
+                    })
                 }).then(() => {
-                    showToast('Data terkirim secara real-time ke Google Spreadsheet!', 'info');
+                    pendingIjazahBase64 = '';
+                    pendingTranskripBase64 = '';
+                    showToast('Data & berkas PDF otomatis disinkronkan ke Drive & Spreadsheet!', 'info');
                 }).catch(() => {
                     showToast('Tersimpan lokal. Gagal mengirim ke Cloud.', 'error');
                 });
+            } else {
+                pendingIjazahBase64 = '';
+                pendingTranskripBase64 = '';
             }
         }
 
