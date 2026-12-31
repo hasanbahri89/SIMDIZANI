@@ -712,6 +712,17 @@ function doPost(e) {
     return ContentService.createTextOutput(JSON.stringify({ status: 'saved', ijazahUrl, transkripUrl }))
       .setMimeType(ContentService.MimeType.JSON);
   }
+
+  if (body.action === 'deleteAlumni' && body.nisn) {
+    const rows = sheet.getDataRange().getValues();
+    for (let i = rows.length - 1; i >= 1; i--) {
+      if (String(rows[i][0]).trim() === String(body.nisn).trim()) {
+        sheet.deleteRow(i + 1);
+      }
+    }
+    return ContentService.createTextOutput(JSON.stringify({ status: 'deleted', nisn: body.nisn }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
 }</pre>
                         </div>
                     </div>
@@ -1044,7 +1055,7 @@ function doPost(e) {
 
         // Konfigurasi Default Google Workspace via URL di dalam script
         const GOOGLE_WORKSPACE_CONFIG = {
-            scriptUrl: 'https://script.google.com/macros/s/AKfycby53ZxmwoIEz27F6wkvarli_avkpeDFY0v25xQ_gLEcxY0OHrsLECsIwbJ7-oObMzuYxA/exec',     // Contoh: 'https://script.google.com/macros/s/AKfycb.../exec'
+            scriptUrl: 'https://script.google.com/macros/s/AKfycbzVlvPeROxgCB_WNU-lFOJN8FRbw4qCgpjOReBLwUG1oR3QFqRrA5V0FbjU962MXVnPVw/exec',     // Contoh: 'https://script.google.com/macros/s/AKfycb.../exec'
             driveFolderId: 'https://drive.google.com/drive/folders/12vVzYFwE_123pU9IffNccXDev1dJ-Q61?usp=sharing', // Contoh: '1A2B3C4D5E6F7G8H9I0J'
             sheetId: 'https://docs.google.com/spreadsheets/d/1VB8mmq4RvRgyxH8EHxqlEAHPIbmBYS_Z4OCaWC2ULWM/edit?usp=sharing'        // Contoh: '1XyZ987654321AbCdEf'
         };
@@ -1719,6 +1730,31 @@ function doPost(e) {
                     showToast('Data terkirim secara real-time ke Google Spreadsheet!', 'info');
                 }).catch(() => {
                     showToast('Tersimpan lokal. Gagal mengirim ke Cloud.', 'error');
+                });
+            }
+        }
+
+        function deleteAlumni(index) {
+            const target = alumniData[index];
+            if (!target) return;
+
+            alumniData.splice(index, 1);
+            saveToStorage();
+            populateYearFilter();
+            renderAdminTable();
+            showToast(`Data alumni "${target.nama}" (${target.nisn}) telah dihapus.`, 'info');
+
+            // Hapus data secara real-time di Google Spreadsheet via Apps Script
+            if (cloudConfig.scriptUrl && cloudConfig.scriptUrl.startsWith('http')) {
+                fetch(cloudConfig.scriptUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'deleteAlumni', nisn: target.nisn })
+                }).then(() => {
+                    showToast('Perintah hapus dikirim secara real-time ke Google Spreadsheet!', 'success');
+                }).catch(() => {
+                    showToast('Terhapus lokal. Gagal menghapus di Cloud.', 'error');
                 });
             }
         }
