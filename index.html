@@ -4,6 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SIMDIZANI - SMP Negeri 3 Blanakan</title>
+
+    <!-- Favicon & Logo Bookmark (Tampil di tab browser, bookmark, dan shortcut HP) -->
+    <link id="faviconMain" rel="icon" type="image/png" href="https://cdn.phototourl.com/anon/2026-12-31-1c2effdc-1b25-47f4-b48f-645a3ac9bfe0.png">
+    <link id="faviconShortcut" rel="shortcut icon" type="image/png" href="https://cdn.phototourl.com/anon/2026-12-31-1c2effdc-1b25-47f4-b48f-645a3ac9bfe0.png">
+    <link id="faviconApple" rel="apple-touch-icon" href="https://cdn.phototourl.com/anon/2026-12-31-1c2effdc-1b25-47f4-b48f-645a3ac9bfe0.png">
     
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -1168,6 +1173,11 @@ function doPost(e) {
             // Terapkan URL logo sekolah ke semua elemen logo
             document.querySelectorAll('.school-logo-img').forEach(img => {
                 img.src = SCHOOL_LOGO_URL;
+            });
+            // Sinkronkan favicon / logo bookmark agar selalu mengikuti SCHOOL_LOGO_URL
+            ['faviconMain', 'faviconShortcut', 'faviconApple'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.href = SCHOOL_LOGO_URL;
             });
             loadFromStorage();
             updateCloudUI();
