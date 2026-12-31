@@ -713,18 +713,40 @@ function doPost(e) {
       transkripUrl = file.getUrl();
     }
 
-    sheet.appendRow([
-      body.nisn,
-      body.nama,
-      body.dob,
-      body.tahunLulus,
-      body.kelas,
-      body.noSeri,
-      ijazahUrl,
-      transkripUrl,
-      new Date()
-    ]);
-    return ContentService.createTextOutput(JSON.stringify({ status: 'saved', ijazahUrl, transkripUrl }))
+    // Cek apakah NISN sudah ada (Upsert: perbarui baris jika ada, tambah jika baru)
+    const existingRows = sheet.getDataRange().getValues();
+    let updatedRow = false;
+    for (let i = 1; i < existingRows.length; i++) {
+      if (String(existingRows[i][0]).trim() === String(body.nisn).trim()) {
+        sheet.getRange(i + 1, 1, 1, 9).setValues([[
+          body.nisn,
+          body.nama,
+          body.dob,
+          body.tahunLulus,
+          body.kelas,
+          body.noSeri,
+          ijazahUrl || existingRows[i][6],
+          transkripUrl || existingRows[i][7],
+          new Date()
+        ]]);
+        updatedRow = true;
+        break;
+      }
+    }
+    if (!updatedRow) {
+      sheet.appendRow([
+        body.nisn,
+        body.nama,
+        body.dob,
+        body.tahunLulus,
+        body.kelas,
+        body.noSeri,
+        ijazahUrl,
+        transkripUrl,
+        new Date()
+      ]);
+    }
+    return ContentService.createTextOutput(JSON.stringify({ status: updatedRow ? 'updated' : 'saved', ijazahUrl, transkripUrl }))
       .setMimeType(ContentService.MimeType.JSON);
   }
 
@@ -1185,21 +1207,30 @@ function doPost(e) {
             // Sinkronisasi real-time otomatis saat aplikasi dibuka
             if (cloudConfig.scriptUrl && cloudConfig.scriptUrl.startsWith('http')) {
                 loadFromCloudRealTime(false);
-                // Perbarui data dari Google Spreadsheet secara berkala setiap 30 detik
+                // Perbarui data dari Google Spreadsheet secara cepat setiap 5 detik
                 setInterval(() => {
-                    loadFromCloudRealTime(false);
-                }, 30000);
+                    if (!document.hidden) loadFromCloudRealTime(false);
+                }, 5000);
+                // Sinkronisasi instan saat pengguna kembali membuka tab aplikasi
+                document.addEventListener('visibilitychange', () => {
+                    if (!document.hidden) loadFromCloudRealTime(false);
+                });
+                window.addEventListener('focus', () => loadFromCloudRealTime(false));
             }
         });
 
+        let isSyncingCloud = false;
         async function loadFromCloudRealTime(showNotif = true) {
             if (!cloudConfig.scriptUrl || !cloudConfig.scriptUrl.startsWith('http')) return;
+            if (isSyncingCloud) return;
+            isSyncingCloud = true;
             try {
-                const res = await fetch(cloudConfig.scriptUrl, { method: 'GET', mode: 'cors', redirect: 'follow' });
+                const cacheBuster = (cloudConfig.scriptUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
+                const res = await fetch(cloudConfig.scriptUrl + cacheBuster, { method: 'GET', mode: 'cors', redirect: 'follow', cache: 'no-store' });
                 if (!res.ok) return;
                 const json = await res.json();
-                if (json && json.status === 'success' && Array.isArray(json.data) && json.data.length > 0) {
-                    alumniData = json.data.map(row => ({
+                if (json && json.status === 'success' && Array.isArray(json.data)) {
+                    const cloudAlumni = json.data.map(row => ({
                         nisn: String(row.nisn || row.NISN || '').trim(),
                         nama: String(row.nama || row.Nama || row['Nama Lengkap'] || '').trim(),
                         dob: String(row.dob || row['Tanggal Lahir'] || '').substring(0, 10),
@@ -1210,14 +1241,17 @@ function doPost(e) {
                         transkripUrl: String(row.transkripUrl || row['Link Transkrip'] || '')
                     })).filter(a => a.nisn);
 
-                    saveToStorage();
-                    populateYearFilter();
-                    renderAdminTable();
-                    if (currentAlumni) {
-                        const updated = alumniData.find(a => a.nisn === currentAlumni.nisn);
-                        if (updated) {
-                            currentAlumni = updated;
-                            renderAlumniDashboard();
+                    if (JSON.stringify(cloudAlumni) !== JSON.stringify(alumniData)) {
+                        alumniData = cloudAlumni;
+                        saveToStorage();
+                        populateYearFilter();
+                        renderAdminTable();
+                        if (currentAlumni) {
+                            const updated = alumniData.find(a => a.nisn === currentAlumni.nisn);
+                            if (updated) {
+                                currentAlumni = updated;
+                                renderAlumniDashboard();
+                            }
                         }
                     }
                     if (showNotif) showToast('Data berhasil disinkronkan secara real-time dari Google Sheets!', 'success');
@@ -1240,6 +1274,8 @@ function doPost(e) {
                 }
             } catch (err) {
                 if (showNotif) showToast('Sinkronisasi real-time dibatasi CORS browser, menggunakan data lokal sementara.', 'info');
+            } finally {
+                isSyncingCloud = false;
             }
         }
 
