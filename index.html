@@ -835,15 +835,15 @@
                         <i class="fa-solid fa-users-gear text-indigo-600"></i> Kelola Akun Admin
                     </h2>
                     <p class="text-xs text-neu-muted mt-0.5">Khusus <strong>Super Admin</strong>: Tambah atau hapus akun administrator aplikasi</p>
-                </div>
-                <button onclick="closeManageAdminsModal()" class="neu-btn neu-btn-icon text-neu-muted hover:text-red-600">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-
-            <!-- Form Tambah Admin -->
+            <!-- Form Tambah / Edit Admin -->
             <form id="addAdminForm" onsubmit="handleAddAdmin(event)" class="neu-inset-sm p-4 mb-5 space-y-3">
-                <h3 class="text-xs font-bold uppercase tracking-wider text-neu-navy">Tambah Admin Baru</h3>
+                <input type="hidden" id="editAdminId">
+                <div class="flex items-center justify-between">
+                    <h3 id="adminFormTitle" class="text-xs font-bold uppercase tracking-wider text-neu-navy">Tambah Admin Baru</h3>
+                    <button type="button" id="btnCancelEditAdmin" onclick="resetAdminForm()" class="hidden text-xs font-semibold text-red-600 hover:underline">
+                        Batal Edit
+                    </button>
+                </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="block text-[11px] font-bold text-neu-muted mb-1 ml-1">Nama Lengkap *</label>
@@ -862,11 +862,16 @@
                     </div>
                     <div>
                         <label class="block text-[11px] font-bold text-neu-muted mb-1 ml-1">Password *</label>
-                        <input type="password" id="newAdminPassword" class="neu-input py-2 text-sm" placeholder="Minimal 4 karakter" minlength="4" required>
+                        <div class="relative">
+                            <input type="password" id="newAdminPassword" class="neu-input py-2 pr-10 text-sm" placeholder="Minimal 4 karakter" minlength="4" required>
+                            <button type="button" onclick="toggleAdminPasswordVisibility()" class="absolute right-3 top-1/2 -translate-y-1/2 text-neu-muted hover:text-neu-navy" title="Lihat/Sembunyikan Password">
+                                <i id="adminEyeIcon" class="fa-solid fa-eye"></i>
+                            </button>
+                        </div>
                     </div>
                 </div>
                 <div class="flex justify-end pt-1">
-                    <button type="submit" class="neu-btn neu-btn-primary py-2 px-5 text-xs sm:text-sm">
+                    <button type="submit" id="btnSubmitAdmin" class="neu-btn neu-btn-primary py-2 px-5 text-xs sm:text-sm">
                         <i class="fa-solid fa-user-plus"></i> Tambahkan Admin
                     </button>
                 </div>
@@ -1227,6 +1232,19 @@ function doPost(e) {
             }
         }
 
+        function toggleAdminPasswordVisibility() {
+            const input = document.getElementById('newAdminPassword');
+            const icon = document.getElementById('adminEyeIcon');
+            if (!input || !icon) return;
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.className = 'fa-solid fa-eye-slash';
+            } else {
+                input.type = 'password';
+                icon.className = 'fa-solid fa-eye';
+            }
+        }
+
         function handleAlumniLogin(e) {
             e.preventDefault();
             const nisn = document.getElementById('loginNisn').value.trim();
@@ -1286,7 +1304,7 @@ function doPost(e) {
         }
 
         function isPrimarySuperAdmin() {
-            return Boolean(currentUser && currentRole === 'superadmin' && currentUser.username === 'superadmin');
+            return Boolean(currentUser && currentRole === 'superadmin' && (currentUser.id === 'adm-super' || currentUser.username === 'superadmin'));
         }
 
         function logout() {
@@ -1925,6 +1943,7 @@ function doPost(e) {
                 showToast('Akses ditolak: Hanya Super Administrator yang dapat mengelola Akun Admin.', 'error');
                 return;
             }
+            resetAdminForm();
             renderAdminUsersTable();
             const modal = document.getElementById('manageAdminsModal');
             modal.classList.remove('hidden');
@@ -1932,9 +1951,51 @@ function doPost(e) {
         }
 
         function closeManageAdminsModal() {
+            resetAdminForm();
             const modal = document.getElementById('manageAdminsModal');
             modal.classList.add('hidden');
             modal.classList.remove('flex');
+        }
+
+        function resetAdminForm() {
+            const form = document.getElementById('addAdminForm');
+            if (form) form.reset();
+            const pwInput = document.getElementById('newAdminPassword');
+            if (pwInput) pwInput.type = 'password';
+            const pwIcon = document.getElementById('adminEyeIcon');
+            if (pwIcon) pwIcon.className = 'fa-solid fa-eye';
+            const editId = document.getElementById('editAdminId');
+            if (editId) editId.value = '';
+            const title = document.getElementById('adminFormTitle');
+            if (title) title.textContent = 'Tambah Admin Baru';
+            const btnSubmit = document.getElementById('btnSubmitAdmin');
+            if (btnSubmit) btnSubmit.innerHTML = '<i class="fa-solid fa-user-plus"></i> Tambahkan Admin';
+            const btnCancel = document.getElementById('btnCancelEditAdmin');
+            if (btnCancel) btnCancel.classList.add('hidden');
+            const roleSelect = document.getElementById('newAdminRole');
+            if (roleSelect) roleSelect.disabled = false;
+        }
+
+        function startEditAdmin(id) {
+            if (!isPrimarySuperAdmin()) {
+                showToast('Akses ditolak: Hanya Super Administrator yang dapat mengedit akun.', 'error');
+                return;
+            }
+            const target = adminUsers.find(a => a.id === id);
+            if (!target) return;
+
+            document.getElementById('editAdminId').value = target.id;
+            document.getElementById('newAdminName').value = target.nama || '';
+            document.getElementById('newAdminUsername').value = target.username || '';
+            document.getElementById('newAdminPassword').value = target.password || '';
+            document.getElementById('newAdminRole').value = target.role || 'admin';
+
+            // Kunci dropdown role jika sedang mengedit akun Super Admin sendiri agar tidak kehilangan akses
+            document.getElementById('newAdminRole').disabled = (target.id === currentUser?.id);
+
+            document.getElementById('adminFormTitle').textContent = `Edit Akun: ${target.nama}`;
+            document.getElementById('btnSubmitAdmin').innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan';
+            document.getElementById('btnCancelEditAdmin').classList.remove('hidden');
         }
 
         function renderAdminUsersTable() {
@@ -1953,12 +2014,17 @@ function doPost(e) {
                         }
                     </td>
                     <td class="py-2.5 px-3 text-center">
-                        ${a.id === currentUser?.id
-                            ? '<span class="text-[11px] text-neu-muted italic">Sedang Aktif</span>'
-                            : `<button onclick="deleteAdminUser('${a.id}')" class="neu-btn neu-btn-icon text-red-600 mx-auto" title="Hapus Admin">
-                                <i class="fa-solid fa-trash text-xs"></i>
-                               </button>`
-                        }
+                        <div class="inline-flex items-center gap-2">
+                            <button onclick="startEditAdmin('${a.id}')" class="neu-btn neu-btn-icon text-neu-navy" title="Edit Akun">
+                                <i class="fa-solid fa-pen-to-square text-xs"></i>
+                            </button>
+                            ${a.id === currentUser?.id
+                                ? '<span class="text-[11px] text-neu-muted italic px-1">Aktif</span>'
+                                : `<button onclick="deleteAdminUser('${a.id}')" class="neu-btn neu-btn-icon text-red-600" title="Hapus Admin">
+                                    <i class="fa-solid fa-trash text-xs"></i>
+                                   </button>`
+                            }
+                        </div>
                     </td>
                 </tr>
             `).join('');
@@ -1967,13 +2033,48 @@ function doPost(e) {
         function handleAddAdmin(e) {
             e.preventDefault();
             if (!isPrimarySuperAdmin()) {
-                showToast('Akses ditolak: Hanya Super Administrator yang dapat menambahkan Admin.', 'error');
+                showToast('Akses ditolak: Hanya Super Administrator yang dapat mengelola Admin.', 'error');
                 return;
             }
+            const editId = document.getElementById('editAdminId').value;
             const nama = document.getElementById('newAdminName').value.trim();
             const username = document.getElementById('newAdminUsername').value.trim().toLowerCase();
             const password = document.getElementById('newAdminPassword').value;
             const role = document.getElementById('newAdminRole').value;
+
+            if (editId) {
+                const idx = adminUsers.findIndex(a => a.id === editId);
+                if (idx === -1) return;
+
+                if (adminUsers.some(a => a.id !== editId && a.username.toLowerCase() === username)) {
+                    showToast('Username sudah digunakan oleh akun lain.', 'warning');
+                    return;
+                }
+
+                const finalRole = editId === currentUser?.id ? currentUser.role : role;
+                adminUsers[idx] = {
+                    ...adminUsers[idx],
+                    nama,
+                    username,
+                    password,
+                    role: finalRole
+                };
+
+                // Jika mengedit akun sendiri, perbarui sesi dan label header
+                if (editId === currentUser?.id) {
+                    currentUser = { ...adminUsers[idx] };
+                    const roleLabel = document.getElementById('adminRoleLabel');
+                    if (roleLabel) {
+                        roleLabel.textContent = `Super Administrator (${currentUser.nama}) • SMP Negeri 3 Blanakan`;
+                    }
+                }
+
+                saveAdminUsers();
+                resetAdminForm();
+                renderAdminUsersTable();
+                showToast(`Akun "@${username}" berhasil diperbarui.`, 'success');
+                return;
+            }
 
             if (adminUsers.some(a => a.username.toLowerCase() === username)) {
                 showToast('Username sudah digunakan. Pilih username lain.', 'warning');
@@ -1988,7 +2089,7 @@ function doPost(e) {
                 role
             });
             saveAdminUsers();
-            document.getElementById('addAdminForm').reset();
+            resetAdminForm();
             renderAdminUsersTable();
             showToast(`Akun ${role === 'superadmin' ? 'Super Admin' : 'Admin'} "@${username}" berhasil ditambahkan.`, 'success');
         }
