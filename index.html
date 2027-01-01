@@ -1023,7 +1023,7 @@
 
         // Tempelkan URL Web App Google Apps Script di sini agar tersimpan permanen di semua perangkat
         // Contoh: 'https://script.google.com/macros/s/AKfycb.../exec'
-        const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxAeCGY7_PPBNwaU_w_Dz3bjKqen7-iWAZ4t5Qxkusyxn1bKSLk3im4HzDNfUaIS9wl/exec';
+        const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxoAcG4vJtNun_0OhY0kfFfTjccKGkNAf8yQZlXQqMcZ-cYXuOjVvciiHF6kX-ZZKVH/exec';
 
         const STORAGE_KEY = 'simdizani_records_v1';
         const ADMINS_STORAGE_KEY = 'simdizani_admins_v1';
@@ -1136,15 +1136,9 @@ function doPost(e) {
     const rows = sheet.getDataRange().getValues();
     let rowIndex = -1;
     const targetId = String(rec.id || '').trim();
-    const targetNisn = String(rec.nisn || '').trim();
-    const targetNisnNorm = targetNisn.replace(/^0+/, '');
-    const targetTgl = rec.tglLahir ? String(rec.tglLahir).trim() : '';
     for (let i = 1; i < rows.length; i++) {
       const rId = String(rows[i][0] || '').trim();
-      const rNisn = String(rows[i][1] || '').trim();
-      const rNisnNorm = rNisn.replace(/^0+/, '');
-      const rTgl = rows[i][4] instanceof Date ? Utilities.formatDate(rows[i][4], 'Asia/Jakarta', 'yyyy-MM-dd') : String(rows[i][4] || '').trim();
-      if ((targetId && rId === targetId) || (targetNisn && (rNisn === targetNisn || (targetNisnNorm && rNisnNorm === targetNisnNorm))) || (targetTgl && targetNisnNorm && rTgl === targetTgl && rNisnNorm === targetNisnNorm)) {
+      if (targetId && rId === targetId) {
         rowIndex = i + 1;
         break;
       }
@@ -2862,7 +2856,8 @@ function doPost(e) {
             preview.classList.remove('hidden');
             preview.innerHTML = files.map(f => {
                 const lower = f.name.toLowerCase();
-                const typeLabel = lower.includes('transkrip') ? 'Transkrip' : (lower.includes('ijazah') ? 'Ijazah' : 'Tidak Dikenali');
+                const isTranskrip = /transkrip|nilai|skl|skhu/.test(lower);
+                const typeLabel = isTranskrip ? 'Transkrip' : (lower.includes('ijazah') ? 'Ijazah' : 'Ijazah');
                 const matched = archiveRecords.find(r => r.nisn && f.name.includes(String(r.nisn)));
                 return `<div class="flex items-center justify-between gap-2 py-1 border-b border-slate-300/40">
                     <span class="font-mono truncate">${f.name}</span>
@@ -2887,7 +2882,7 @@ function doPost(e) {
                     const rec = archiveRecords.find(r => r.nisn && file.name.includes(String(r.nisn)));
                     if (!rec) continue;
                     const lower = file.name.toLowerCase();
-                    const isTranskrip = lower.includes('transkrip');
+                    const isTranskrip = /transkrip|nilai|skl|skhu/.test(lower);
                     const dataUrl = await fileToDataUrl(file);
 
                     if (isTranskrip) {
