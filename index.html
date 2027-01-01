@@ -1023,7 +1023,7 @@
 
         // Tempelkan URL Web App Google Apps Script di sini agar tersimpan permanen di semua perangkat
         // Contoh: 'https://script.google.com/macros/s/AKfycb.../exec'
-        const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxSUwvcTBCp8OSxNCGiGW6ju8itX_6ETNAb8-OM7FKf_1yCWUS3JtW23VIL0kFJB1Wx/exec';
+        const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycby4URdT-Wu73CHMuNjMwEOslxnvvQlIXL_MN_F6JcDKm9gb1ofzqqXucrWOE9v_6UrT/exec';
 
         const STORAGE_KEY = 'simdizani_records_v1';
         const ADMINS_STORAGE_KEY = 'simdizani_admins_v1';
@@ -1055,9 +1055,16 @@ const SHEET_NAME = 'Data_Arsip';
 function getSheet() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sheet = ss.getSheetByName(SHEET_NAME);
+  const defaultHeaders = ['id', 'nisn', 'nama', 'tempatLahir', 'tglLahir', 'noIjazah', 'tahunLulus', 'kelas', 'ijazahName', 'ijazahUrl', 'transkripName', 'transkripUrl', 'fotoName', 'fotoUrl'];
   if (!sheet) {
     sheet = ss.insertSheet(SHEET_NAME);
-    sheet.appendRow(['id', 'nisn', 'nama', 'tempatLahir', 'tglLahir', 'noIjazah', 'tahunLulus', 'kelas', 'ijazahName', 'ijazahUrl', 'transkripName', 'transkripUrl', 'fotoName', 'fotoUrl']);
+    sheet.appendRow(defaultHeaders);
+  } else {
+    const lastCol = Math.max(sheet.getLastColumn(), 1);
+    const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+    if (headers.length < defaultHeaders.length) {
+      sheet.getRange(1, 1, 1, defaultHeaders.length).setValues([defaultHeaders]);
+    }
   }
   return sheet;
 }
@@ -1065,6 +1072,11 @@ function getSheet() {
 function getOrCreateFolder() {
   const folders = DriveApp.getFoldersByName(FOLDER_NAME);
   return folders.hasNext() ? folders.next() : DriveApp.createFolder(FOLDER_NAME);
+}
+
+function getOrCreateSubFolder(parentFolder, subFolderName) {
+  const folders = parentFolder.getFoldersByName(subFolderName);
+  return folders.hasNext() ? folders.next() : parentFolder.createFolder(subFolderName);
 }
 
 function doGet(e) {
@@ -1089,21 +1101,24 @@ function doPost(e) {
     const rec = payload.record;
     const folder = getOrCreateFolder();
     if (rec.ijazahBase64) {
+      const ijazahFolder = getOrCreateSubFolder(folder, 'Ijazah');
       const blob = Utilities.newBlob(Utilities.base64Decode(rec.ijazahBase64), 'application/pdf', rec.ijazahName);
-      const file = folder.createFile(blob);
+      const file = ijazahFolder.createFile(blob);
       file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
       rec.ijazahUrl = file.getUrl();
     }
     if (rec.transkripBase64) {
+      const transkripFolder = getOrCreateSubFolder(folder, 'Transkrip');
       const blob = Utilities.newBlob(Utilities.base64Decode(rec.transkripBase64), 'application/pdf', rec.transkripName);
-      const file = folder.createFile(blob);
+      const file = transkripFolder.createFile(blob);
       file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
       rec.transkripUrl = file.getUrl();
     }
     if (rec.fotoBase64) {
+      const fotoFolder = getOrCreateSubFolder(folder, 'Foto');
       const mime = rec.fotoMime || 'image/jpeg';
       const blob = Utilities.newBlob(Utilities.base64Decode(rec.fotoBase64), mime, rec.fotoName || (rec.nisn + '.jpg'));
-      const file = folder.createFile(blob);
+      const file = fotoFolder.createFile(blob);
       file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
       rec.fotoUrl = 'https://drive.google.com/uc?export=view&id=' + file.getId();
     }
