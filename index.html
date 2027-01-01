@@ -2414,15 +2414,15 @@ function doPost(e) {
 
         function downloadBulkTemplate() {
             if (typeof XLSX === 'undefined') {
-                showToast('Library Excel (SheetJS) gagal dimuat.', 'error');
+                showToast('Library Excel (SheetJS) gagal dimuat. Periksa koneksi internet Anda.', 'error');
                 return;
             }
             const sample = [
                 {
                     'NISN': '0081234567',
-                    'Nama Lengkap': 'Contoh Nama Alumni',
+                    'Nama Lengkap': 'Contoh Nama Siswa',
                     'Tempat Lahir': 'Subang',
-                    'Tanggal Lahir': '2008-05-14',
+                    'Tanggal Lahir': '2008-05-17',
                     'No. Ijazah': 'DN-02/D-SMP/2023/001',
                     'Tahun Lulus': '2023',
                     'Kelas': 'IX-A'
@@ -2439,39 +2439,73 @@ function doPost(e) {
             const file = event.target.files[0];
             if (!file) return;
             if (typeof XLSX === 'undefined') {
-                showToast('Library Excel (SheetJS) gagal dimuat.', 'error');
+                showToast('Library Excel (SheetJS) gagal dimuat. Periksa koneksi internet Anda.', 'error');
                 return;
             }
             document.getElementById('labelBulkData').textContent = file.name;
-
             const reader = new FileReader();
             reader.onload = (e) => {
                 try {
                     const data = new Uint8Array(e.target.result);
-                    const wb = XLSX.read(data, { type: 'array' });
+                    const wb = XLSX.read(data, { type: 'array', cellDates: true });
                     const ws = wb.Sheets[wb.SheetNames[0]];
-                    const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+                    const rows = XLSX.utils.sheet_to_json(ws, { defval: '', raw: false });
+
+                    const normalizeKey = (k) => String(k || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+                    const getVal = (row, aliases) => {
+                        const entries = Object.entries(row);
+                        for (const alias of aliases) {
+                            const found = entries.find(([k]) => normalizeKey(k) === alias);
+                            if (found !== undefined && found[1] !== null && found[1] !== undefined) {
+                                const val = String(found[1]).trim();
+                                if (val !== '') return val;
+                            }
+                        }
+                        return '';
+                    };
+
+                    const normalizeDate = (val) => {
+                        if (!val) return '';
+                        const s = String(val).trim();
+                        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+                        const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+                        if (dmy) {
+                            return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+                        }
+                        const num = Number(s);
+                        if (!isNaN(num) && num > 20000 && num < 80000) {
+                            const utcDays = Math.floor(num - 25569);
+                            const dateObj = new Date(utcDays * 86400 * 1000);
+                            return dateObj.toISOString().slice(0, 10);
+                        }
+                        const parsed = new Date(s);
+                        if (!isNaN(parsed.getTime())) {
+                            return parsed.toISOString().slice(0, 10);
+                        }
+                        return s;
+                    };
 
                     bulkDataRows = rows.map(r => {
-                        const nisn = String(r['NISN'] || r['nisn'] || '').trim();
-                        const nama = String(r['Nama Lengkap'] || r['Nama'] || r['nama'] || '').trim();
-                        const tempatLahir = String(r['Tempat Lahir'] || r['tempatLahir'] || '').trim();
-                        const tglLahir = String(r['Tanggal Lahir'] || r['tglLahir'] || '').trim();
-                        const noIjazah = String(r['No. Ijazah'] || r['No Ijazah'] || r['noIjazah'] || '').trim();
-                        const tahunLulus = String(r['Tahun Lulus'] || r['tahunLulus'] || '').trim();
-                        const kelas = String(r['Kelas'] || r['kelas'] || '').trim();
+                        const nisn = getVal(r, ['nisn', 'nomorinduksiswanasional', 'noinduk']);
+                        const nama = getVal(r, ['namalengkap', 'nama', 'namasiswa', 'namaalumni']);
+                        const tempatLahir = getVal(r, ['tempatlahir', 'tmptlahir', 'tmp']);
+                        const rawTgl = getVal(r, ['tanggallahir', 'tgllahir', 'tgl', 'dob']);
+                        const tglLahir = normalizeDate(rawTgl);
+                        const noIjazah = getVal(r, ['noijazah', 'nomorijazah', 'noseriijazah', 'seriijazah', 'ijazah']);
+                        const tahunLulus = getVal(r, ['tahunlulus', 'thnlulus', 'tahun', 'angkatan']);
+                        const kelas = getVal(r, ['kelas', 'kelasterakhir', 'rombel']);
                         return { nisn, nama, tempatLahir, tglLahir, noIjazah, tahunLulus, kelas };
-                    }).filter(r => r.nisn && r.nama);
+                    }).filter(r => r.nisn || r.nama);
 
                     const preview = document.getElementById('bulkDataPreview');
                     preview.classList.remove('hidden');
                     if (bulkDataRows.length === 0) {
-                        preview.innerHTML = `<p class="text-red-600 font-semibold">Tidak ada baris valid. Pastikan kolom NISN dan Nama Lengkap terisi.</p>`;
+                        preview.innerHTML = `<p class="text-red-600 font-semibold">Tidak ada baris valid. Pastikan minimal kolom NISN atau Nama Lengkap terisi.</p>`;
                         document.getElementById('btnProcessBulkData').disabled = true;
                         return;
                     }
                     preview.innerHTML = `<p class="font-bold text-neu-teal mb-1">${bulkDataRows.length} data siap diimport:</p>` +
-                        bulkDataRows.slice(0, 10).map(r => `<div class="py-0.5 border-b border-slate-300/40 font-mono">${r.nisn} - ${r.nama} (${r.tahunLulus || '-'})</div>`).join('') +
+                        bulkDataRows.slice(0, 10).map(r => `<div class="py-0.5 border-b border-slate-300/40 font-mono">${r.nisn || '-'} - ${r.nama || '-'} (${r.tahunLulus || '-'})</div>`).join('') +
                         (bulkDataRows.length > 10 ? `<div class="text-neu-muted mt-1">...dan ${bulkDataRows.length - 10} data lainnya.</div>` : '');
                     document.getElementById('btnProcessBulkData').disabled = false;
                 } catch (err) {
@@ -2495,7 +2529,9 @@ function doPost(e) {
             const syncedRecords = [];
 
             for (const row of bulkDataRows) {
-                const idx = archiveRecords.findIndex(r => String(r.nisn) === String(row.nisn));
+                const idx = row.nisn
+                    ? archiveRecords.findIndex(r => String(r.nisn || '').trim() === String(row.nisn).trim())
+                    : -1;
                 let targetRec;
                 if (idx >= 0) {
                     archiveRecords[idx] = { ...archiveRecords[idx], ...row };
@@ -2503,7 +2539,7 @@ function doPost(e) {
                     updated++;
                 } else {
                     targetRec = {
-                        id: `rec-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                        id: `rec-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
                         ...row,
                         ijazahName: '',
                         ijazahUrl: '',
