@@ -243,7 +243,7 @@
             </div>
             <h3 id="loadingModalTitle" class="text-lg font-extrabold text-neu-navy mb-1">Memproses Data...</h3>
             <p id="loadingModalSubtitle" class="text-xs text-neu-muted leading-relaxed">
-                Menghubungkan aplikasi dengan Server. Mohon tunggu sebentar.
+                Menghubungkan aplikasi dengan Google Sheets. Mohon tunggu sebentar.
             </p>
         </div>
     </div>
@@ -1254,7 +1254,7 @@ function doPost(e) {
         // ============================================================
         // 3. TOAST NOTIFICATION SYSTEM
         // ============================================================
-        function showLoading(title = 'Memproses Data...', subtitle = 'Menghubungkan aplikasi dengan Server. Mohon tunggu sebentar.') {
+        function showLoading(title = 'Memproses Data...', subtitle = 'Menghubungkan aplikasi dengan Google Sheets. Mohon tunggu sebentar.') {
             const modal = document.getElementById('globalLoadingModal');
             const titleEl = document.getElementById('loadingModalTitle');
             const subEl = document.getElementById('loadingModalSubtitle');
@@ -1341,37 +1341,41 @@ function doPost(e) {
             document.getElementById('loginPassword').value = 'super123';
         }
 
-        function togglePasswordVisibility() {
-            const input = document.getElementById('loginPassword');
-            const icon = document.getElementById('eyeIcon');
-            if (input.type === 'password') {
-                input.type = 'text';
-                icon.className = 'fa-solid fa-eye-slash';
-            } else {
-                input.type = 'password';
-                icon.className = 'fa-solid fa-eye';
+        function normalizeDateForLogin(val) {
+            if (!val) return '';
+            const s = String(val).trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+            const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+            if (dmy) {
+                return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
             }
+            const parsed = new Date(s);
+            if (!isNaN(parsed.getTime())) {
+                return parsed.toISOString().slice(0, 10);
+            }
+            return s;
         }
 
-        function toggleAdminPasswordVisibility() {
-            const input = document.getElementById('newAdminPassword');
-            const icon = document.getElementById('adminEyeIcon');
-            if (!input || !icon) return;
-            if (input.type === 'password') {
-                input.type = 'text';
-                icon.className = 'fa-solid fa-eye-slash';
-            } else {
-                input.type = 'password';
-                icon.className = 'fa-solid fa-eye';
-            }
-        }
-
-        function handleAlumniLogin(e) {
+        async function handleAlumniLogin(e) {
             e.preventDefault();
-            const nisn = document.getElementById('loginNisn').value.trim();
-            const tgl = document.getElementById('loginTglLahir').value.trim();
+            const rawNisn = document.getElementById('loginNisn').value.trim();
+            const rawTgl = document.getElementById('loginTglLahir').value.trim();
+            const inputNisnNorm = rawNisn.replace(/^0+/, '');
+            const inputTglNorm = normalizeDateForLogin(rawTgl);
 
-            const match = archiveRecords.find(r => String(r.nisn) === nisn && String(r.tglLahir) === tgl);
+            if (archiveRecords.length === 0 && gasUrl) {
+                await syncWithGoogleSheets(false);
+            }
+
+            const match = archiveRecords.find(r => {
+                const recNisn = String(r.nisn || '').trim();
+                const recNisnNorm = recNisn.replace(/^0+/, '');
+                const recTglNorm = normalizeDateForLogin(r.tglLahir);
+                const nisnOk = (recNisn === rawNisn) || (inputNisnNorm !== '' && recNisnNorm === inputNisnNorm);
+                const tglOk = recTglNorm === inputTglNorm;
+                return nisnOk && tglOk;
+            });
+
             if (!match) {
                 showToast('NISN atau Tanggal Lahir tidak ditemukan dalam arsip.', 'error');
                 return;
@@ -1790,7 +1794,7 @@ function doPost(e) {
             showToast(existing ? 'Arsip berhasil diperbarui.' : 'Arsip baru berhasil ditambahkan.', 'success');
 
             if (gasUrl) {
-                showLoading('Proses Penyimpanan Data...', 'Mengirim data arsip dan dokumen ke Server.');
+                showLoading('Menyimpan ke Spreadsheet...', 'Mengirim data arsip dan dokumen ke Google Sheets & Drive.');
                 try {
                     const res = await fetch(gasUrl, {
                         method: 'POST',
@@ -1874,7 +1878,7 @@ function doPost(e) {
                 updateStats();
 
                 if (gasUrl) {
-                    showLoading('Proses Penghapusan Data...', `Menghapus ${toDelete.length} data arsip dari Server.`);
+                    showLoading('Menghapus dari Spreadsheet...', `Menghapus ${toDelete.length} data arsip dari Google Sheets.`);
                     try {
                         const BATCH_SIZE = 10;
                         for (let i = 0; i < toDelete.length; i += BATCH_SIZE) {
@@ -1903,7 +1907,7 @@ function doPost(e) {
                         hideLoading();
                     }
                 }
-                showToast(`${toDelete.length} data arsip berhasil dihapus.`, 'success');
+                showToast(`${toDelete.length} data arsip berhasil dihapus dari aplikasi & Spreadsheet.`, 'success');
                 return;
             } else if (deleteTargetId) {
                 const targetRec = archiveRecords.find(r => r.id === deleteTargetId);
@@ -1917,10 +1921,10 @@ function doPost(e) {
                 refreshFilters();
                 renderAdminTable();
                 updateStats();
-                showToast('Data arsip berhasil dihapus.', 'success');
+                showToast('Data arsip berhasil dihapus dari aplikasi & Spreadsheet.', 'success');
 
                 if (gasUrl) {
-                    showLoading('Proses Penghapusan Data...', 'Menghapus data arsip dari Server.');
+                    showLoading('Menghapus dari Spreadsheet...', 'Menghapus data arsip dari Google Sheets.');
                     try {
                         await fetch(gasUrl, {
                             method: 'POST',
@@ -2125,7 +2129,7 @@ function doPost(e) {
             updateSyncBadges();
             updateAutoSync();
             if (gasUrl) {
-                showToast('URL disimpan! Menghubungkan ke Server...', 'info');
+                showToast('URL disimpan! Menghubungkan ke Google Sheets...', 'info');
                 syncWithGoogleSheets(true);
             } else {
                 showToast('Koneksi ke Google Drive & Sheets dilepas.', 'info');
@@ -2139,7 +2143,7 @@ function doPost(e) {
             updateSyncBadges();
             updateAutoSync();
             if (gasUrl) {
-                showToast('URL disimpan! Menghubungkan ke Server...', 'info');
+                showToast('URL disimpan! Menghubungkan ke Google Sheets...', 'info');
                 syncWithGoogleSheets(true);
             } else {
                 showToast('Koneksi dilepas. Kembali ke Mode Simulasi Lokal.', 'info');
@@ -2161,7 +2165,7 @@ function doPost(e) {
                 return;
             }
             if (showNotif) {
-                showLoading('Menyinkronkan Data...', 'Mengambil data terbaru dari Server.');
+                showLoading('Menyinkronkan Data...', 'Mengambil data terbaru dari Google Sheets.');
             }
             try {
                 const res = await fetch(gasUrl, {
@@ -2184,7 +2188,7 @@ function doPost(e) {
                 }
             } catch (err) {
                 if (showNotif) {
-                    showToast('Gagal terhubung ke Server. Pastikan akses Web App di-deploy untuk "Siapa saja" (Anyone) dan periksa koneksi internet Anda.', 'error');
+                    showToast('Gagal terhubung ke Google Sheets. Pastikan akses Web App di-deploy untuk "Siapa saja" (Anyone) dan periksa koneksi internet Anda.', 'error');
                 } else {
                     const info = document.getElementById('lastSyncInfo');
                     if (info) info.textContent = 'Terakhir sinkron: Gagal terhubung (mode offline/CORS)';
@@ -2643,7 +2647,7 @@ function doPost(e) {
             updateStats();
 
             if (gasUrl) {
-                showLoading('Proses Mengunggah Data...', `Menyinkronkan ${syncedRecords.length} data arsip ke Server.`);
+                showLoading('Mengunggah ke Spreadsheet...', `Menyinkronkan ${syncedRecords.length} data arsip ke Google Sheets.`);
                 if (btn) {
                     btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Menyinkronkan ${syncedRecords.length} data...`;
                 }
@@ -2654,7 +2658,7 @@ function doPost(e) {
                         const chunk = syncedRecords.slice(i, i + CHUNK_SIZE);
                         const chunkNum = Math.floor(i / CHUNK_SIZE) + 1;
                         showLoading(
-                            'Proses Pengunggahan Data...',
+                            'Mengunggah ke Spreadsheet...',
                             `Mengirim paket ${chunkNum} dari ${totalChunks} (${Math.min(i + CHUNK_SIZE, syncedRecords.length)}/${syncedRecords.length} data)...`
                         );
                         await fetch(gasUrl, {
@@ -2667,10 +2671,10 @@ function doPost(e) {
                             await new Promise(resolve => setTimeout(resolve, 400));
                         }
                     }
-                    showToast(`Import selesai: ${added} data baru, ${updated} diperbarui (tersimpan di aplikasi & Server).`, 'success');
+                    showToast(`Import selesai: ${added} data baru, ${updated} diperbarui (tersimpan di aplikasi & Google Sheets).`, 'success');
                 } catch (err) {
                     console.error('Bulk batch sync error:', err);
-                    showToast(`Tersimpan di aplikasi (${added} baru, ${updated} diperbarui), namun gagal mengirim ke server.`, 'warning');
+                    showToast(`Tersimpan di aplikasi (${added} baru, ${updated} diperbarui), namun gagal mengirim ke Spreadsheet.`, 'warning');
                 } finally {
                     hideLoading();
                 }
