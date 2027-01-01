@@ -486,7 +486,18 @@
                 <p class="text-xs mt-1">Ubah kata kunci pencarian atau klik "Tambah Arsip" untuk menambahkan data baru.</p>
             </div>
 
-            <div id="rowCountInfo" class="text-xs text-neu-muted font-medium mt-3 text-right"></div>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-4">
+                <div id="rowCountInfo" class="text-xs text-neu-muted font-medium"></div>
+                <div id="paginationControls" class="hidden flex items-center gap-2">
+                    <button type="button" id="btnPrevPage" onclick="changePage(-1)" class="neu-btn py-1.5 px-3 text-xs disabled:opacity-40 disabled:cursor-not-allowed">
+                        <i class="fa-solid fa-chevron-left"></i> Kembali
+                    </button>
+                    <span id="pageInfo" class="text-xs font-bold text-neu-navy px-2">Halaman 1 / 1</span>
+                    <button type="button" id="btnNextPage" onclick="changePage(1)" class="neu-btn py-1.5 px-3 text-xs disabled:opacity-40 disabled:cursor-not-allowed">
+                        Lanjut <i class="fa-solid fa-chevron-right"></i>
+                    </button>
+                </div>
+            </div>
         </section>
 
         <footer class="text-center text-xs text-neu-muted py-6 mt-2">
@@ -967,7 +978,7 @@
 
         // Tempelkan URL Web App Google Apps Script di sini agar tersimpan permanen di semua perangkat
         // Contoh: 'https://script.google.com/macros/s/AKfycb.../exec'
-        const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbyUkm_0-nn2q8o2oARp4htlNYiN0eyJYUp7HasOC5th4WqeFAu0dXTMODFpFavhHVlZ/exec';
+        const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbx6X_wVPValk-EeAdl440jcjQsNHQmauPXaU4rjz42SB5tP82KRL_50e2Ycg-Kk9rw/exec';
 
         const STORAGE_KEY = 'simdizani_records_v1';
         const ADMINS_STORAGE_KEY = 'simdizani_admins_v1';
@@ -1086,6 +1097,30 @@ function doPost(e) {
       .setMimeType(ContentService.MimeType.JSON);
   }
 
+  if (action === 'upsertBatch') {
+    const records = payload.records || [];
+    const rows = sheet.getDataRange().getValues();
+    const idMap = new Map();
+    for (let i = 1; i < rows.length; i++) {
+      idMap.set(String(rows[i][0]).trim(), i + 1);
+    }
+    const newRows = [];
+    records.forEach(rec => {
+      const values = [rec.id, rec.nisn, rec.nama, rec.tempatLahir || '', rec.tglLahir, rec.noIjazah, rec.tahunLulus, rec.kelas, rec.ijazahName || '', rec.ijazahUrl || '', rec.transkripName || '', rec.transkripUrl || ''];
+      const rowIndex = idMap.get(String(rec.id).trim());
+      if (rowIndex) {
+        sheet.getRange(rowIndex, 1, 1, values.length).setValues([values]);
+      } else {
+        newRows.push(values);
+      }
+    });
+    if (newRows.length > 0) {
+      sheet.getRange(sheet.getLastRow() + 1, 1, newRows.length, newRows[0].length).setValues(newRows);
+    }
+    return ContentService.createTextOutput(JSON.stringify({ status: 'ok', count: records.length }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
   return ContentService.createTextOutput(JSON.stringify({ status: 'error', message: 'Unknown action' }))
     .setMimeType(ContentService.MimeType.JSON);
 }`;
@@ -1101,6 +1136,7 @@ function doPost(e) {
         let tempIjazahFile = null;
         let tempTranskripFile = null;
         let tableRowLimit = 25;
+        let currentPage = 1;
 
         // ============================================================
         // 2. INISIALISASI APLIKASI
@@ -1434,6 +1470,7 @@ function doPost(e) {
 
         function setRowLimit(limit) {
             tableRowLimit = limit;
+            currentPage = 1;
             const buttons = {
                 25: document.getElementById('btnLimit25'),
                 50: document.getElementById('btnLimit50'),
@@ -1453,10 +1490,24 @@ function doPost(e) {
             renderAdminTable();
         }
 
+        function changePage(delta) {
+            if (tableRowLimit === 'all') return;
+            const totalRows = getFilteredRecords().length;
+            const totalPages = Math.max(1, Math.ceil(totalRows / tableRowLimit));
+            const nextPage = currentPage + delta;
+            if (nextPage < 1 || nextPage > totalPages) return;
+            currentPage = nextPage;
+            renderAdminTable();
+        }
+
         function renderAdminTable() {
             const tbody = document.getElementById('adminTableBody');
             const emptyState = document.getElementById('emptyTableState');
             const rowCountInfo = document.getElementById('rowCountInfo');
+            const paginationControls = document.getElementById('paginationControls');
+            const pageInfo = document.getElementById('pageInfo');
+            const btnPrevPage = document.getElementById('btnPrevPage');
+            const btnNextPage = document.getElementById('btnNextPage');
             if (!tbody || !emptyState) return;
 
             const allRows = getFilteredRecords();
@@ -1464,13 +1515,35 @@ function doPost(e) {
                 tbody.innerHTML = '';
                 emptyState.classList.remove('hidden');
                 if (rowCountInfo) rowCountInfo.textContent = '';
+                if (paginationControls) paginationControls.classList.add('hidden');
                 return;
             }
             emptyState.classList.add('hidden');
 
-            const rows = tableRowLimit === 'all' ? allRows : allRows.slice(0, tableRowLimit);
-            if (rowCountInfo) {
-                rowCountInfo.textContent = `Menampilkan ${rows.length} dari ${allRows.length} data arsip`;
+            let rows = allRows;
+            if (tableRowLimit === 'all') {
+                currentPage = 1;
+                if (paginationControls) paginationControls.classList.add('hidden');
+                if (rowCountInfo) {
+                    rowCountInfo.textContent = `Menampilkan ${allRows.length} dari ${allRows.length} data arsip`;
+                }
+            } else {
+                const totalPages = Math.max(1, Math.ceil(allRows.length / tableRowLimit));
+                if (currentPage > totalPages) currentPage = totalPages;
+                if (currentPage < 1) currentPage = 1;
+                const startIdx = (currentPage - 1) * tableRowLimit;
+                const endIdx = Math.min(startIdx + tableRowLimit, allRows.length);
+                rows = allRows.slice(startIdx, endIdx);
+
+                if (rowCountInfo) {
+                    rowCountInfo.textContent = `Menampilkan ${startIdx + 1}-${endIdx} dari ${allRows.length} data arsip`;
+                }
+                if (paginationControls) {
+                    paginationControls.classList.remove('hidden');
+                    if (pageInfo) pageInfo.textContent = `Halaman ${currentPage} / ${totalPages}`;
+                    if (btnPrevPage) btnPrevPage.disabled = currentPage <= 1;
+                    if (btnNextPage) btnNextPage.disabled = currentPage >= totalPages;
+                }
             }
 
             tbody.innerHTML = rows.map(r => {
@@ -2449,33 +2522,27 @@ function doPost(e) {
             updateStats();
 
             if (gasUrl) {
-                let failCount = 0;
-                const BATCH_SIZE = 10;
-                const total = syncedRecords.length;
-                for (let i = 0; i < total; i += BATCH_SIZE) {
-                    const batch = syncedRecords.slice(i, i + BATCH_SIZE);
-                    if (btn) {
-                        const done = Math.min(i + batch.length, total);
-                        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Mengirim ${done}/${total}...`;
-                    }
-                    await Promise.all(batch.map(async (rec) => {
-                        try {
-                            await fetch(gasUrl, {
-                                method: 'POST',
-                                mode: 'no-cors',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ action: 'upsert', record: rec })
-                            });
-                        } catch (err) {
-                            failCount++;
-                            console.error('Bulk data sync error:', err);
-                        }
-                    }));
+                if (btn) {
+                    btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Menyinkronkan ${syncedRecords.length} data...`;
                 }
-                if (failCount === 0) {
-                    showToast(`Import selesai: ${added} data baru, ${updated} diperbarui (tersimpan di aplikasi & Google Sheets).`, 'success');
-                } else {
-                    showToast(`Tersimpan di aplikasi (${added} baru, ${updated} diperbarui), namun ${failCount} data gagal dikirim ke Spreadsheet.`, 'warning');
+                try {
+                    const CHUNK_SIZE = 50;
+                    const chunks = [];
+                    for (let i = 0; i < syncedRecords.length; i += CHUNK_SIZE) {
+                        chunks.push(syncedRecords.slice(i, i + CHUNK_SIZE));
+                    }
+                    await Promise.all(chunks.map(chunk =>
+                        fetch(gasUrl, {
+                            method: 'POST',
+                            mode: 'no-cors',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ action: 'upsertBatch', records: chunk })
+                        })
+                    ));
+                    showToast(`Import selesai: ${added} data baru, ${updated} diperbarui (sinkronisasi cepat ke Google Sheets).`, 'success');
+                } catch (err) {
+                    console.error('Bulk batch sync error:', err);
+                    showToast(`Tersimpan di aplikasi (${added} baru, ${updated} diperbarui), namun gagal mengirim ke Spreadsheet.`, 'warning');
                 }
             } else {
                 showToast(`Import selesai: ${added} data baru, ${updated} diperbarui (tersimpan di aplikasi).`, 'success');
