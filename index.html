@@ -1913,7 +1913,13 @@ function doPost(e) {
                 return;
             }
             try {
-                const res = await fetch(gasUrl);
+                const res = await fetch(gasUrl, {
+                    method: 'GET',
+                    redirect: 'follow'
+                });
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
                 const json = await res.json();
                 if (json && json.status === 'ok' && Array.isArray(json.data)) {
                     archiveRecords = json.data;
@@ -1926,8 +1932,12 @@ function doPost(e) {
                     if (showNotif) showToast(`Sinkronisasi berhasil (${archiveRecords.length} data).`, 'success');
                 }
             } catch (err) {
-                console.error('Sync error:', err);
-                if (showNotif) showToast('Gagal terhubung ke Google Sheets. Periksa URL Web App Anda.', 'error');
+                if (showNotif) {
+                    showToast('Gagal terhubung ke Google Sheets. Pastikan akses Web App di-deploy untuk "Siapa saja" (Anyone) dan periksa koneksi internet Anda.', 'error');
+                } else {
+                    const info = document.getElementById('lastSyncInfo');
+                    if (info) info.textContent = 'Terakhir sinkron: Gagal terhubung (mode offline/CORS)';
+                }
             }
         }
 
