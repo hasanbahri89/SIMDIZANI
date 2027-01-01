@@ -540,8 +540,8 @@
         <section class="neu-card p-6 sm:p-8 mb-6">
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
                 <div class="flex items-center gap-4">
-                    <div id="alumniAvatar" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl neu-inset flex items-center justify-center text-2xl sm:text-3xl font-extrabold text-neu-navy shrink-0">
-                        SR
+                    <div id="alumniAvatar" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl neu-inset flex items-center justify-center text-2xl sm:text-3xl font-extrabold text-neu-navy shrink-0 overflow-hidden">
+                        <i class="fa-solid fa-user text-neu-muted"></i>
                     </div>
                     <div>
                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full neu-inset-sm text-xs font-bold text-neu-teal mb-1.5">
@@ -2120,16 +2120,15 @@ function doPost(e) {
         }
 
         function renderAlumniDashboard(rec) {
-            const initials = (rec.nama || 'A').split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
             const avatarEl = document.getElementById('alumniAvatar');
             if (avatarEl) {
                 const fotoSrc = normalizeDriveImageUrl(rec.fotoUrl);
                 if (fotoSrc) {
-                    avatarEl.innerHTML = `<img src="${fotoSrc}" alt="Pasfoto ${rec.nama}" class="w-full h-full object-cover rounded-2xl" onerror="this.parentElement.textContent='${initials}'">`;
+                    avatarEl.innerHTML = `<img src="${fotoSrc}" alt="Pasfoto ${rec.nama}" class="w-full h-full object-cover rounded-2xl" onerror="this.parentElement.innerHTML='<i class=\\'fa-solid fa-user text-neu-muted\\'></i>'">`;
                     avatarEl.classList.add('p-0.5', 'overflow-hidden');
                 } else {
-                    avatarEl.textContent = initials;
-                    avatarEl.classList.remove('p-0.5', 'overflow-hidden');
+                    avatarEl.innerHTML = `<i class="fa-solid fa-user text-neu-muted"></i>`;
+                    avatarEl.classList.remove('p-0.5');
                 }
             }
             document.getElementById('alumniNameDisplay').textContent = rec.nama;
