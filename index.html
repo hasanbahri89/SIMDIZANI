@@ -1785,7 +1785,7 @@ function doPost(e) {
             showToast(existing ? 'Arsip berhasil diperbarui.' : 'Arsip baru berhasil ditambahkan.', 'success');
 
             if (gasUrl) {
-                showLoading('Menyimpan ke Spreadsheet...', 'Mengirim data arsip dan dokumen ke Google Sheets & Drive.');
+                showLoading('Proses Penyimpanan Data...', 'Mengirim data arsip dan dokumen ke Google Sheets & Drive.');
                 try {
                     await fetch(gasUrl, {
                         method: 'POST',
@@ -1853,7 +1853,7 @@ function doPost(e) {
                 updateStats();
 
                 if (gasUrl) {
-                    showLoading('Menghapus dari Spreadsheet...', `Menghapus ${toDelete.length} data arsip dari Google Sheets.`);
+                    showLoading('Proses Penghapusan Data...', `Menghapus ${toDelete.length} data arsip dari Google Sheets.`);
                     try {
                         const BATCH_SIZE = 10;
                         for (let i = 0; i < toDelete.length; i += BATCH_SIZE) {
