@@ -2173,6 +2173,239 @@ function doPost(e) {
         // ============================================================
         // 12. UNGGAH MASAL (BULK DATA & PDF UPLOAD)
         // ============================================================
+        let bulkDataRows = [];
+        let bulkPdfFiles = [];
+
+        function formatTanggalIndo(dateStr) {
+            if (!dateStr) return '-';
+            const parts = String(dateStr).split('-');
+            if (parts.length !== 3) return dateStr;
+            const bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            const m = parseInt(parts[1], 10) - 1;
+            return `${parts[2]} ${bulan[m] || parts[1]} ${parts[0]}`;
+        }
+
+        function openBulkUploadModal() {
+            bulkDataRows = [];
+            bulkPdfFiles = [];
+            document.getElementById('fileBulkData').value = '';
+            document.getElementById('fileBulkPdf').value = '';
+            document.getElementById('labelBulkData').textContent = 'Klik atau tarik file Excel (.xlsx/.xls) atau CSV ke sini';
+            document.getElementById('labelBulkPdf').textContent = 'Klik atau tarik banyak file PDF sekaligus';
+            document.getElementById('bulkDataPreview').classList.add('hidden');
+            document.getElementById('bulkDataPreview').innerHTML = '';
+            document.getElementById('bulkPdfPreview').classList.add('hidden');
+            document.getElementById('bulkPdfPreview').innerHTML = '';
+            document.getElementById('btnProcessBulkData').disabled = true;
+            document.getElementById('btnProcessBulkPdf').disabled = true;
+
+            switchBulkTab('data');
+            const modal = document.getElementById('bulkUploadModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeBulkUploadModal() {
+            const modal = document.getElementById('bulkUploadModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function switchBulkTab(tab) {
+            const tabData = document.getElementById('bulkTabData');
+            const tabPdf = document.getElementById('bulkTabPdf');
+            const panelData = document.getElementById('bulkPanelData');
+            const panelPdf = document.getElementById('bulkPanelPdf');
+
+            if (tab === 'data') {
+                tabData.classList.add('neu-tab-active');
+                tabData.classList.remove('text-neu-muted');
+                tabPdf.classList.remove('neu-tab-active');
+                tabPdf.classList.add('text-neu-muted');
+                panelData.classList.remove('hidden');
+                panelPdf.classList.add('hidden');
+            } else {
+                tabPdf.classList.add('neu-tab-active');
+                tabPdf.classList.remove('text-neu-muted');
+                tabData.classList.remove('neu-tab-active');
+                tabData.classList.add('text-neu-muted');
+                panelPdf.classList.remove('hidden');
+                panelData.classList.add('hidden');
+            }
+        }
+
+        function downloadBulkTemplate() {
+            if (typeof XLSX === 'undefined') {
+                showToast('Library Excel (SheetJS) gagal dimuat.', 'error');
+                return;
+            }
+            const sample = [
+                {
+                    'NISN': '0081234567',
+                    'Nama Lengkap': 'Contoh Nama Alumni',
+                    'Tempat Lahir': 'Subang',
+                    'Tanggal Lahir': '2008-05-14',
+                    'No. Ijazah': 'DN-02/D-SMP/2023/001',
+                    'Tahun Lulus': '2023',
+                    'Kelas': 'IX-A'
+                }
+            ];
+            const ws = XLSX.utils.json_to_sheet(sample);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Template_Alumni');
+            XLSX.writeFile(wb, 'Template_Import_SIMDIZANI.xlsx');
+            showToast('Template Excel berhasil diunduh.', 'success');
+        }
+
+        function handleBulkDataSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            if (typeof XLSX === 'undefined') {
+                showToast('Library Excel (SheetJS) gagal dimuat.', 'error');
+                return;
+            }
+            document.getElementById('labelBulkData').textContent = file.name;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const wb = XLSX.read(data, { type: 'array' });
+                    const ws = wb.Sheets[wb.SheetNames[0]];
+                    const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+
+                    bulkDataRows = rows.map(r => {
+                        const nisn = String(r['NISN'] || r['nisn'] || '').trim();
+                        const nama = String(r['Nama Lengkap'] || r['Nama'] || r['nama'] || '').trim();
+                        const tempatLahir = String(r['Tempat Lahir'] || r['tempatLahir'] || '').trim();
+                        const tglLahir = String(r['Tanggal Lahir'] || r['tglLahir'] || '').trim();
+                        const noIjazah = String(r['No. Ijazah'] || r['No Ijazah'] || r['noIjazah'] || '').trim();
+                        const tahunLulus = String(r['Tahun Lulus'] || r['tahunLulus'] || '').trim();
+                        const kelas = String(r['Kelas'] || r['kelas'] || '').trim();
+                        return { nisn, nama, tempatLahir, tglLahir, noIjazah, tahunLulus, kelas };
+                    }).filter(r => r.nisn && r.nama);
+
+                    const preview = document.getElementById('bulkDataPreview');
+                    preview.classList.remove('hidden');
+                    if (bulkDataRows.length === 0) {
+                        preview.innerHTML = `<p class="text-red-600 font-semibold">Tidak ada baris valid. Pastikan kolom NISN dan Nama Lengkap terisi.</p>`;
+                        document.getElementById('btnProcessBulkData').disabled = true;
+                        return;
+                    }
+                    preview.innerHTML = `<p class="font-bold text-neu-teal mb-1">${bulkDataRows.length} data siap diimport:</p>` +
+                        bulkDataRows.slice(0, 10).map(r => `<div class="py-0.5 border-b border-slate-300/40 font-mono">${r.nisn} - ${r.nama} (${r.tahunLulus || '-'})</div>`).join('') +
+                        (bulkDataRows.length > 10 ? `<div class="text-neu-muted mt-1">...dan ${bulkDataRows.length - 10} data lainnya.</div>` : '');
+                    document.getElementById('btnProcessBulkData').disabled = false;
+                } catch (err) {
+                    console.error(err);
+                    showToast('Gagal membaca file Excel/CSV.', 'error');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        async function processBulkDataImport() {
+            if (bulkDataRows.length === 0) return;
+            let added = 0;
+            let updated = 0;
+
+            for (const row of bulkDataRows) {
+                const idx = archiveRecords.findIndex(r => String(r.nisn) === String(row.nisn));
+                if (idx >= 0) {
+                    archiveRecords[idx] = { ...archiveRecords[idx], ...row };
+                    updated++;
+                } else {
+                    archiveRecords.unshift({
+                        id: `rec-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                        ...row,
+                        ijazahName: '',
+                        ijazahUrl: '',
+                        transkripName: '',
+                        transkripUrl: ''
+                    });
+                    added++;
+                }
+            }
+
+            saveLocalRecords();
+            refreshFilters();
+            renderAdminTable();
+            updateStats();
+            closeBulkUploadModal();
+            showToast(`Import selesai: ${added} data baru, ${updated} diperbarui.`, 'success');
+        }
+
+        function handleBulkPdfSelect(event) {
+            const files = Array.from(event.target.files || []).filter(f => f.type === 'application/pdf');
+            bulkPdfFiles = files;
+            const preview = document.getElementById('bulkPdfPreview');
+            if (files.length === 0) {
+                preview.classList.add('hidden');
+                document.getElementById('btnProcessBulkPdf').disabled = true;
+                return;
+            }
+            document.getElementById('labelBulkPdf').textContent = `${files.length} file PDF dipilih`;
+            preview.classList.remove('hidden');
+            preview.innerHTML = files.map(f => {
+                const lower = f.name.toLowerCase();
+                const typeLabel = lower.includes('transkrip') ? 'Transkrip' : (lower.includes('ijazah') ? 'Ijazah' : 'Tidak Dikenali');
+                const matched = archiveRecords.find(r => r.nisn && f.name.includes(String(r.nisn)));
+                return `<div class="flex items-center justify-between gap-2 py-1 border-b border-slate-300/40">
+                    <span class="font-mono truncate">${f.name}</span>
+                    <span class="shrink-0 font-bold ${matched ? 'text-emerald-600' : 'text-amber-600'}">
+                        ${matched ? `${typeLabel} → ${matched.nama}` : 'NISN tidak ditemukan'}
+                    </span>
+                </div>`;
+            }).join('');
+            document.getElementById('btnProcessBulkPdf').disabled = false;
+        }
+
+        async function processBulkPdfUpload() {
+            if (bulkPdfFiles.length === 0) return;
+            let matchedCount = 0;
+
+            for (const file of bulkPdfFiles) {
+                const rec = archiveRecords.find(r => r.nisn && file.name.includes(String(r.nisn)));
+                if (!rec) continue;
+                const lower = file.name.toLowerCase();
+                const isTranskrip = lower.includes('transkrip');
+                const url = URL.createObjectURL(file);
+
+                if (isTranskrip) {
+                    rec.transkripName = file.name;
+                    rec.transkripUrl = url;
+                } else {
+                    rec.ijazahName = file.name;
+                    rec.ijazahUrl = url;
+                }
+                matchedCount++;
+
+                if (gasUrl) {
+                    try {
+                        const base64 = await fileToBase64(file);
+                        const payloadRecord = { ...rec };
+                        if (isTranskrip) payloadRecord.transkripBase64 = base64;
+                        else payloadRecord.ijazahBase64 = base64;
+                        await fetch(gasUrl, {
+                            method: 'POST',
+                            mode: 'no-cors',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ action: 'upsert', record: payloadRecord })
+                        });
+                    } catch (err) {
+                        console.error('Bulk PDF sync error:', err);
+                    }
+                }
+            }
+
+            saveLocalRecords();
+            renderAdminTable();
+            updateStats();
+            closeBulkUploadModal();
+            showToast(`${matchedCount} dari ${bulkPdfFiles.length} file PDF berhasil dicocokkan.`, matchedCount > 0 ? 'success' : 'warning');
+        }
+
+        // ============================================================
         // 13. EFEK NADA KLIK (WEB AUDIO API)
         // ============================================================
         let audioCtx = null;
