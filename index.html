@@ -1023,7 +1023,7 @@
 
         // Tempelkan URL Web App Google Apps Script di sini agar tersimpan permanen di semua perangkat
         // Contoh: 'https://script.google.com/macros/s/AKfycb.../exec'
-        const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxoAcG4vJtNun_0OhY0kfFfTjccKGkNAf8yQZlXQqMcZ-cYXuOjVvciiHF6kX-ZZKVH/exec';
+        const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzAdlKlp9nuMDglbe9xRoPFEu21tKYEFGZL35hpy51Hd2EVabQgZhgKHjy0nhwO0s2k/exec';
 
         const STORAGE_KEY = 'simdizani_records_v1';
         const ADMINS_STORAGE_KEY = 'simdizani_admins_v1';
@@ -1146,15 +1146,15 @@ function doPost(e) {
     const existingRow = rowIndex > 0 ? rows[rowIndex - 1] : [];
     const safeUrl = (newUrl, oldUrl) => {
       const s = String(newUrl || '').trim();
-      if (s && !s.startsWith('blob:')) return s;
+      if (s && !s.startsWith('blob:') && !s.startsWith('data:')) return s;
       return String(oldUrl || '').trim();
     };
-    const finalIjazahName = rec.ijazahName || existingRow[8] || '';
-    const finalIjazahUrl = safeUrl(rec.ijazahUrl, existingRow[9]);
-    const finalTranskripName = rec.transkripName || existingRow[10] || '';
-    const finalTranskripUrl = safeUrl(rec.transkripUrl, existingRow[11]);
-    const finalFotoName = rec.fotoName || existingRow[12] || '';
-    const finalFotoUrl = safeUrl(rec.fotoUrl, existingRow[13]);
+    const finalIjazahName = rec.ijazahBase64 ? (rec.ijazahName || existingRow[8] || '') : (existingRow[8] || rec.ijazahName || '');
+    const finalIjazahUrl = rec.ijazahBase64 ? safeUrl(rec.ijazahUrl, existingRow[9]) : safeUrl(existingRow[9], rec.ijazahUrl);
+    const finalTranskripName = rec.transkripBase64 ? (rec.transkripName || existingRow[10] || '') : (existingRow[10] || rec.transkripName || '');
+    const finalTranskripUrl = rec.transkripBase64 ? safeUrl(rec.transkripUrl, existingRow[11]) : safeUrl(existingRow[11], rec.transkripUrl);
+    const finalFotoName = rec.fotoBase64 ? (rec.fotoName || existingRow[12] || '') : (existingRow[12] || rec.fotoName || '');
+    const finalFotoUrl = rec.fotoBase64 ? safeUrl(rec.fotoUrl, existingRow[13]) : safeUrl(existingRow[13], rec.fotoUrl);
     rec.ijazahName = finalIjazahName;
     rec.ijazahUrl = finalIjazahUrl;
     rec.transkripName = finalTranskripName;
@@ -1877,6 +1877,9 @@ function doPost(e) {
             };
 
             const payloadRecord = { ...rec };
+            if (payloadRecord.ijazahUrl && String(payloadRecord.ijazahUrl).startsWith('data:')) payloadRecord.ijazahUrl = existing?.ijazahUrl || '';
+            if (payloadRecord.transkripUrl && String(payloadRecord.transkripUrl).startsWith('data:')) payloadRecord.transkripUrl = existing?.transkripUrl || '';
+            if (payloadRecord.fotoUrl && String(payloadRecord.fotoUrl).startsWith('data:')) payloadRecord.fotoUrl = existing?.fotoUrl || '';
             if (tempFotoFile) {
                 rec.fotoName = tempFotoFile.name;
                 rec.fotoUrl = await fileToDataUrl(tempFotoFile);
