@@ -991,7 +991,7 @@
 
         // Tempelkan URL Web App Google Apps Script di sini agar tersimpan permanen di semua perangkat
         // Contoh: 'https://script.google.com/macros/s/AKfycb.../exec'
-        const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbx6X_wVPValk-EeAdl440jcjQsNHQmauPXaU4rjz42SB5tP82KRL_50e2Ycg-Kk9rw/exec';
+        const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbwgbUAv9A6jP1d5ivUS6IhAdXtRwFXcoe4k14LLDCQ9uCZZQzJ_rDpCaZZIBgzcgA4r/exec';
 
         const STORAGE_KEY = 'simdizani_records_v1';
         const ADMINS_STORAGE_KEY = 'simdizani_admins_v1';
@@ -1111,27 +1111,40 @@ function doPost(e) {
   }
 
   if (action === 'upsertBatch') {
-    const records = payload.records || [];
-    const rows = sheet.getDataRange().getValues();
-    const idMap = new Map();
-    for (let i = 1; i < rows.length; i++) {
-      idMap.set(String(rows[i][0]).trim(), i + 1);
-    }
-    const newRows = [];
-    records.forEach(rec => {
-      const values = [rec.id, rec.nisn, rec.nama, rec.tempatLahir || '', rec.tglLahir, rec.noIjazah, rec.tahunLulus, rec.kelas, rec.ijazahName || '', rec.ijazahUrl || '', rec.transkripName || '', rec.transkripUrl || ''];
-      const rowIndex = idMap.get(String(rec.id).trim());
-      if (rowIndex) {
-        sheet.getRange(rowIndex, 1, 1, values.length).setValues([values]);
-      } else {
-        newRows.push(values);
+    const lock = LockService.getScriptLock();
+    lock.waitLock(30000);
+    try {
+      const records = payload.records || [];
+      const rows = sheet.getDataRange().getValues();
+      const idMap = new Map();
+      const nisnMap = new Map();
+      for (let i = 1; i < rows.length; i++) {
+        const rId = String(rows[i][0] || '').trim();
+        const rNisn = String(rows[i][1] || '').trim();
+        if (rId) idMap.set(rId, i + 1);
+        if (rNisn) nisnMap.set(rNisn, i + 1);
       }
-    });
-    if (newRows.length > 0) {
-      sheet.getRange(sheet.getLastRow() + 1, 1, newRows.length, newRows[0].length).setValues(newRows);
+      const newRows = [];
+      records.forEach(rec => {
+        const recId = String(rec.id || '').trim();
+        const recNisn = String(rec.nisn || '').trim();
+        const values = [rec.id, rec.nisn, rec.nama, rec.tempatLahir || '', rec.tglLahir, rec.noIjazah, rec.tahunLulus, rec.kelas, rec.ijazahName || '', rec.ijazahUrl || '', rec.transkripName || '', rec.transkripUrl || ''];
+        const rowIndex = idMap.get(recId) || (recNisn ? nisnMap.get(recNisn) : undefined);
+        if (rowIndex) {
+          sheet.getRange(rowIndex, 1, 1, values.length).setValues([values]);
+        } else {
+          newRows.push(values);
+        }
+      });
+      if (newRows.length > 0) {
+        sheet.getRange(sheet.getLastRow() + 1, 1, newRows.length, newRows[0].length).setValues(newRows);
+      }
+      SpreadsheetApp.flush();
+      return ContentService.createTextOutput(JSON.stringify({ status: 'ok', count: records.length }))
+        .setMimeType(ContentService.MimeType.JSON);
+    } finally {
+      lock.releaseLock();
     }
-    return ContentService.createTextOutput(JSON.stringify({ status: 'ok', count: records.length }))
-      .setMimeType(ContentService.MimeType.JSON);
   }
 
   return ContentService.createTextOutput(JSON.stringify({ status: 'error', message: 'Unknown action' }))
@@ -2609,25 +2622,28 @@ function doPost(e) {
             updateStats();
 
             if (gasUrl) {
-                showLoading('Mengunggah ke Spreadsheet...', `Menyinkronkan ${syncedRecords.length} data arsip secara paralel ke Google Sheets.`);
+                showLoading('Mengunggah ke Spreadsheet...', `Menyinkronkan ${syncedRecords.length} data arsip ke Google Sheets.`);
                 if (btn) {
                     btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Menyinkronkan ${syncedRecords.length} data...`;
                 }
                 try {
                     const CHUNK_SIZE = 50;
-                    const chunks = [];
+                    const totalChunks = Math.ceil(syncedRecords.length / CHUNK_SIZE);
                     for (let i = 0; i < syncedRecords.length; i += CHUNK_SIZE) {
-                        chunks.push(syncedRecords.slice(i, i + CHUNK_SIZE));
-                    }
-                    await Promise.all(chunks.map(chunk =>
-                        fetch(gasUrl, {
+                        const chunk = syncedRecords.slice(i, i + CHUNK_SIZE);
+                        const chunkNum = Math.floor(i / CHUNK_SIZE) + 1;
+                        showLoading(
+                            'Mengunggah ke Spreadsheet...',
+                            `Mengirim paket ${chunkNum} dari ${totalChunks} (${Math.min(i + CHUNK_SIZE, syncedRecords.length)}/${syncedRecords.length} data)...`
+                        );
+                        await fetch(gasUrl, {
                             method: 'POST',
                             mode: 'no-cors',
-                            headers: { 'Content-Type': 'application/json' },
+                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                             body: JSON.stringify({ action: 'upsertBatch', records: chunk })
-                        })
-                    ));
-                    showToast(`Import selesai: ${added} data baru, ${updated} diperbarui (sinkronisasi cepat ke Google Sheets).`, 'success');
+                        });
+                    }
+                    showToast(`Import selesai: ${added} data baru, ${updated} diperbarui (tersimpan di aplikasi & Google Sheets).`, 'success');
                 } catch (err) {
                     console.error('Bulk batch sync error:', err);
                     showToast(`Tersimpan di aplikasi (${added} baru, ${updated} diperbarui), namun gagal mengirim ke Spreadsheet.`, 'warning');
@@ -2704,7 +2720,7 @@ function doPost(e) {
                             await fetch(gasUrl, {
                                 method: 'POST',
                                 mode: 'no-cors',
-                                headers: { 'Content-Type': 'application/json' },
+                                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                                 body: JSON.stringify({ action: 'upsert', record: payloadRecord })
                             });
                         } catch (err) {
