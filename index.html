@@ -243,7 +243,7 @@
             </div>
             <h3 id="loadingModalTitle" class="text-lg font-extrabold text-neu-navy mb-1">Memproses Data...</h3>
             <p id="loadingModalSubtitle" class="text-xs text-neu-muted leading-relaxed">
-                Menghubungkan aplikasi dengan Database. Mohon tunggu sebentar.
+                Menghubungkan aplikasi dengan Server. Mohon tunggu sebentar.
             </p>
         </div>
     </div>
@@ -991,7 +991,7 @@
 
         // Tempelkan URL Web App Google Apps Script di sini agar tersimpan permanen di semua perangkat
         // Contoh: 'https://script.google.com/macros/s/AKfycb.../exec'
-        const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbwgbUAv9A6jP1d5ivUS6IhAdXtRwFXcoe4k14LLDCQ9uCZZQzJ_rDpCaZZIBgzcgA4r/exec';
+        const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbyePm77TH2ylp4G6vSRwJ19JaibHIOBn9gaUEIpTjSwHaeLsKk0-210ES2xVAHXBRKq/exec';
 
         const STORAGE_KEY = 'simdizani_records_v1';
         const ADMINS_STORAGE_KEY = 'simdizani_admins_v1';
@@ -1070,12 +1070,17 @@ function doPost(e) {
     }
     const rows = sheet.getDataRange().getValues();
     let rowIndex = -1;
+    const targetId = String(rec.id || '').trim();
+    const targetNisn = String(rec.nisn || '').trim();
     for (let i = 1; i < rows.length; i++) {
-      if (String(rows[i][0]) === String(rec.id)) { rowIndex = i + 1; break; }
+      const rId = String(rows[i][0] || '').trim();
+      const rNisn = String(rows[i][1] || '').trim();
+      if ((targetId && rId === targetId) || (targetNisn && rNisn === targetNisn)) { rowIndex = i + 1; break; }
     }
     const values = [rec.id, rec.nisn, rec.nama, rec.tempatLahir || '', rec.tglLahir, rec.noIjazah, rec.tahunLulus, rec.kelas, rec.ijazahName || '', rec.ijazahUrl || '', rec.transkripName || '', rec.transkripUrl || ''];
     if (rowIndex > 0) sheet.getRange(rowIndex, 1, 1, values.length).setValues([values]);
     else sheet.appendRow(values);
+    SpreadsheetApp.flush();
     return ContentService.createTextOutput(JSON.stringify({ status: 'ok', record: rec }))
       .setMimeType(ContentService.MimeType.JSON);
   }
@@ -1249,7 +1254,7 @@ function doPost(e) {
         // ============================================================
         // 3. TOAST NOTIFICATION SYSTEM
         // ============================================================
-        function showLoading(title = 'Memproses Data...', subtitle = 'Menghubungkan aplikasi dengan Database. Mohon tunggu sebentar.') {
+        function showLoading(title = 'Memproses Data...', subtitle = 'Menghubungkan aplikasi dengan Server. Mohon tunggu sebentar.') {
             const modal = document.getElementById('globalLoadingModal');
             const titleEl = document.getElementById('loadingModalTitle');
             const subEl = document.getElementById('loadingModalSubtitle');
@@ -1785,16 +1790,32 @@ function doPost(e) {
             showToast(existing ? 'Arsip berhasil diperbarui.' : 'Arsip baru berhasil ditambahkan.', 'success');
 
             if (gasUrl) {
-                showLoading('Proses Penyimpanan Data...', 'Mengirim data arsip dan dokumen ke Database.');
+                showLoading('Menyimpan ke Server...', 'Mengirim data arsip dan dokumen ke Server.');
                 try {
+                    const res = await fetch(gasUrl, {
+                        method: 'POST',
+                        redirect: 'follow',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({ action: 'upsert', record: payloadRecord })
+                    });
+                    const json = await res.json().catch(() => null);
+                    if (json && json.status === 'ok' && json.record) {
+                        const idx = archiveRecords.findIndex(r => r.id === rec.id);
+                        if (idx >= 0) {
+                            if (json.record.ijazahUrl) archiveRecords[idx].ijazahUrl = json.record.ijazahUrl;
+                            if (json.record.transkripUrl) archiveRecords[idx].transkripUrl = json.record.transkripUrl;
+                            saveLocalRecords();
+                            renderAdminTable();
+                        }
+                    }
+                } catch (err) {
+                    console.error('Sync upsert error:', err);
                     await fetch(gasUrl, {
                         method: 'POST',
                         mode: 'no-cors',
-                        headers: { 'Content-Type': 'application/json' },
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                         body: JSON.stringify({ action: 'upsert', record: payloadRecord })
-                    });
-                } catch (err) {
-                    console.error('Sync upsert error:', err);
+                    }).catch(() => {});
                 } finally {
                     hideLoading();
                 }
@@ -1853,7 +1874,7 @@ function doPost(e) {
                 updateStats();
 
                 if (gasUrl) {
-                    showLoading('Proses Penghapusan Data...', `Menghapus ${toDelete.length} data arsip dari Database.`);
+                    showLoading('Menghapus dari Server...', `Menghapus ${toDelete.length} data arsip dari Server.`);
                     try {
                         const BATCH_SIZE = 10;
                         for (let i = 0; i < toDelete.length; i += BATCH_SIZE) {
@@ -1882,7 +1903,7 @@ function doPost(e) {
                         hideLoading();
                     }
                 }
-                showToast(`${toDelete.length} data arsip berhasil dihapus dari aplikasi & Spreadsheet.`, 'success');
+                showToast(`${toDelete.length} data arsip berhasil dihapus.`, 'success');
                 return;
             } else if (deleteTargetId) {
                 const targetRec = archiveRecords.find(r => r.id === deleteTargetId);
@@ -1896,10 +1917,10 @@ function doPost(e) {
                 refreshFilters();
                 renderAdminTable();
                 updateStats();
-                showToast('Data arsip berhasil dihapus dari aplikasi & Spreadsheet.', 'success');
+                showToast('Data arsip berhasil dihapus.', 'success');
 
                 if (gasUrl) {
-                    showLoading('Menghapus dari Database...', 'Menghapus data arsip dari Database.');
+                    showLoading('Proses Penghapusan Data...', 'Menghapus data arsip dari Server.');
                     try {
                         await fetch(gasUrl, {
                             method: 'POST',
@@ -2104,7 +2125,7 @@ function doPost(e) {
             updateSyncBadges();
             updateAutoSync();
             if (gasUrl) {
-                showToast('URL disimpan! Menghubungkan ke Database...', 'info');
+                showToast('URL disimpan! Menghubungkan ke Server...', 'info');
                 syncWithGoogleSheets(true);
             } else {
                 showToast('Koneksi ke Google Drive & Sheets dilepas.', 'info');
@@ -2118,7 +2139,7 @@ function doPost(e) {
             updateSyncBadges();
             updateAutoSync();
             if (gasUrl) {
-                showToast('URL disimpan! Menghubungkan ke Database...', 'info');
+                showToast('URL disimpan! Menghubungkan ke Server...', 'info');
                 syncWithGoogleSheets(true);
             } else {
                 showToast('Koneksi dilepas. Kembali ke Mode Simulasi Lokal.', 'info');
@@ -2140,7 +2161,7 @@ function doPost(e) {
                 return;
             }
             if (showNotif) {
-                showLoading('Menyinkronkan Data...', 'Mengambil data terbaru dari Database.');
+                showLoading('Menyinkronkan Data...', 'Mengambil data terbaru dari Server.');
             }
             try {
                 const res = await fetch(gasUrl, {
@@ -2163,7 +2184,7 @@ function doPost(e) {
                 }
             } catch (err) {
                 if (showNotif) {
-                    showToast('Gagal terhubung ke Database. Pastikan akses Web App di-deploy untuk "Siapa saja" (Anyone) dan periksa koneksi internet Anda.', 'error');
+                    showToast('Gagal terhubung ke Server. Pastikan akses Web App di-deploy untuk "Siapa saja" (Anyone) dan periksa koneksi internet Anda.', 'error');
                 } else {
                     const info = document.getElementById('lastSyncInfo');
                     if (info) info.textContent = 'Terakhir sinkron: Gagal terhubung (mode offline/CORS)';
@@ -2622,7 +2643,7 @@ function doPost(e) {
             updateStats();
 
             if (gasUrl) {
-                showLoading('Proses Mengunggah Data...', `Menyinkronkan ${syncedRecords.length} data arsip ke Database.`);
+                showLoading('Proses Mengunggah Data...', `Menyinkronkan ${syncedRecords.length} data arsip ke Server.`);
                 if (btn) {
                     btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Menyinkronkan ${syncedRecords.length} data...`;
                 }
@@ -2633,7 +2654,7 @@ function doPost(e) {
                         const chunk = syncedRecords.slice(i, i + CHUNK_SIZE);
                         const chunkNum = Math.floor(i / CHUNK_SIZE) + 1;
                         showLoading(
-                            'Mengunggah ke Database...',
+                            'Mengunggah ke Server...',
                             `Mengirim paket ${chunkNum} dari ${totalChunks} (${Math.min(i + CHUNK_SIZE, syncedRecords.length)}/${syncedRecords.length} data)...`
                         );
                         await fetch(gasUrl, {
@@ -2646,10 +2667,10 @@ function doPost(e) {
                             await new Promise(resolve => setTimeout(resolve, 400));
                         }
                     }
-                    showToast(`Import selesai: ${added} data baru, ${updated} diperbarui (tersimpan di aplikasi & Database).`, 'success');
+                    showToast(`Import selesai: ${added} data baru, ${updated} diperbarui (tersimpan di aplikasi & Server).`, 'success');
                 } catch (err) {
                     console.error('Bulk batch sync error:', err);
-                    showToast(`Tersimpan di aplikasi (${added} baru, ${updated} diperbarui), namun gagal mengirim ke Spreadsheet.`, 'warning');
+                    showToast(`Tersimpan di aplikasi (${added} baru, ${updated} diperbarui), namun gagal mengirim ke server.`, 'warning');
                 } finally {
                     hideLoading();
                 }
@@ -2720,14 +2741,31 @@ function doPost(e) {
                             const payloadRecord = { ...rec };
                             if (isTranskrip) payloadRecord.transkripBase64 = base64;
                             else payloadRecord.ijazahBase64 = base64;
-                            await fetch(gasUrl, {
+                            const res = await fetch(gasUrl, {
                                 method: 'POST',
-                                mode: 'no-cors',
+                                redirect: 'follow',
                                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                                 body: JSON.stringify({ action: 'upsert', record: payloadRecord })
                             });
+                            const json = await res.json().catch(() => null);
+                            if (json && json.status === 'ok' && json.record) {
+                                if (isTranskrip && json.record.transkripUrl) rec.transkripUrl = json.record.transkripUrl;
+                                if (!isTranskrip && json.record.ijazahUrl) rec.ijazahUrl = json.record.ijazahUrl;
+                            }
                         } catch (err) {
                             console.error('Bulk PDF sync error:', err);
+                            try {
+                                const base64 = await fileToBase64(file);
+                                const payloadRecord = { ...rec };
+                                if (isTranskrip) payloadRecord.transkripBase64 = base64;
+                                else payloadRecord.ijazahBase64 = base64;
+                                await fetch(gasUrl, {
+                                    method: 'POST',
+                                    mode: 'no-cors',
+                                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                                    body: JSON.stringify({ action: 'upsert', record: payloadRecord })
+                                });
+                            } catch (_) {}
                         }
                     }
                 }
