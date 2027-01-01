@@ -1023,7 +1023,7 @@
 
         // Tempelkan URL Web App Google Apps Script di sini agar tersimpan permanen di semua perangkat
         // Contoh: 'https://script.google.com/macros/s/AKfycb.../exec'
-        const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbwqOiRiHAFAOpRljNj4fVGuXOMvWdHnyovKcyQ1fEhxQ007LjWxO7-gA938bbg8vt4x/exec';
+        const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxAeCGY7_PPBNwaU_w_Dz3bjKqen7-iWAZ4t5Qxkusyxn1bKSLk3im4HzDNfUaIS9wl/exec';
 
         const STORAGE_KEY = 'simdizani_records_v1';
         const ADMINS_STORAGE_KEY = 'simdizani_admins_v1';
@@ -1079,7 +1079,18 @@ function getOrCreateSubFolder(parentFolder, subFolderName) {
   return folders.hasNext() ? folders.next() : parentFolder.createFolder(subFolderName);
 }
 
+function ensureAllSubFolders() {
+  const root = getOrCreateFolder();
+  return {
+    root: root,
+    ijazah: getOrCreateSubFolder(root, 'Ijazah'),
+    transkrip: getOrCreateSubFolder(root, 'Transkrip'),
+    foto: getOrCreateSubFolder(root, 'Foto')
+  };
+}
+
 function doGet(e) {
+  ensureAllSubFolders();
   const sheet = getSheet();
   const rows = sheet.getDataRange().getValues();
   const headers = rows[0] || [];
@@ -1099,23 +1110,23 @@ function doPost(e) {
 
   if (action === 'upsert') {
     const rec = payload.record;
-    const folder = getOrCreateFolder();
+    const folders = ensureAllSubFolders();
     if (rec.ijazahBase64) {
-      const ijazahFolder = getOrCreateSubFolder(folder, 'Ijazah');
+      const ijazahFolder = folders.ijazah;
       const blob = Utilities.newBlob(Utilities.base64Decode(rec.ijazahBase64), 'application/pdf', rec.ijazahName);
       const file = ijazahFolder.createFile(blob);
       file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
       rec.ijazahUrl = file.getUrl();
     }
     if (rec.transkripBase64) {
-      const transkripFolder = getOrCreateSubFolder(folder, 'Transkrip');
+      const transkripFolder = folders.transkrip;
       const blob = Utilities.newBlob(Utilities.base64Decode(rec.transkripBase64), 'application/pdf', rec.transkripName);
       const file = transkripFolder.createFile(blob);
       file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
       rec.transkripUrl = file.getUrl();
     }
     if (rec.fotoBase64) {
-      const fotoFolder = getOrCreateSubFolder(folder, 'Foto');
+      const fotoFolder = folders.foto;
       const mime = rec.fotoMime || 'image/jpeg';
       const blob = Utilities.newBlob(Utilities.base64Decode(rec.fotoBase64), mime, rec.fotoName || (rec.nisn + '.jpg'));
       const file = fotoFolder.createFile(blob);
@@ -1138,7 +1149,25 @@ function doPost(e) {
         break;
       }
     }
-    const values = [rec.id, rec.nisn, rec.nama, rec.tempatLahir || '', rec.tglLahir, rec.noIjazah, rec.tahunLulus, rec.kelas, rec.ijazahName || '', rec.ijazahUrl || '', rec.transkripName || '', rec.transkripUrl || '', rec.fotoName || '', rec.fotoUrl || ''];
+    const existingRow = rowIndex > 0 ? rows[rowIndex - 1] : [];
+    const safeUrl = (newUrl, oldUrl) => {
+      const s = String(newUrl || '').trim();
+      if (s && !s.startsWith('blob:')) return s;
+      return String(oldUrl || '').trim();
+    };
+    const finalIjazahName = rec.ijazahName || existingRow[8] || '';
+    const finalIjazahUrl = safeUrl(rec.ijazahUrl, existingRow[9]);
+    const finalTranskripName = rec.transkripName || existingRow[10] || '';
+    const finalTranskripUrl = safeUrl(rec.transkripUrl, existingRow[11]);
+    const finalFotoName = rec.fotoName || existingRow[12] || '';
+    const finalFotoUrl = safeUrl(rec.fotoUrl, existingRow[13]);
+    rec.ijazahName = finalIjazahName;
+    rec.ijazahUrl = finalIjazahUrl;
+    rec.transkripName = finalTranskripName;
+    rec.transkripUrl = finalTranskripUrl;
+    rec.fotoName = finalFotoName;
+    rec.fotoUrl = finalFotoUrl;
+    const values = [rec.id, rec.nisn, rec.nama, rec.tempatLahir || '', rec.tglLahir, rec.noIjazah, rec.tahunLulus, rec.kelas, finalIjazahName, finalIjazahUrl, finalTranskripName, finalTranskripUrl, finalFotoName, finalFotoUrl];
     if (rowIndex > 0) sheet.getRange(rowIndex, 1, 1, values.length).setValues([values]);
     else sheet.appendRow(values);
     SpreadsheetApp.flush();
@@ -1907,6 +1936,7 @@ function doPost(e) {
                         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                         body: JSON.stringify({ action: 'upsert', record: payloadRecord })
                     }).catch(() => {});
+                    await syncWithGoogleSheets(false);
                 } finally {
                     hideLoading();
                 }
@@ -2895,7 +2925,10 @@ function doPost(e) {
                     }
                 }
             } finally {
-                if (gasUrl) hideLoading();
+                if (gasUrl) {
+                    await syncWithGoogleSheets(false);
+                    hideLoading();
+                }
             }
 
             saveLocalRecords();
@@ -2978,7 +3011,10 @@ function doPost(e) {
                     }
                 }
             } finally {
-                if (gasUrl) hideLoading();
+                if (gasUrl) {
+                    await syncWithGoogleSheets(false);
+                    hideLoading();
+                }
             }
 
             saveLocalRecords();
