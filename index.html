@@ -1810,6 +1810,15 @@ function doPost(e) {
             });
         }
 
+        function fileToDataUrl(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result || ''));
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
         function openArchiveModal(recordId = null) {
             tempIjazahFile = null;
             tempTranskripFile = null;
@@ -1876,20 +1885,20 @@ function doPost(e) {
             const payloadRecord = { ...rec };
             if (tempFotoFile) {
                 rec.fotoName = tempFotoFile.name;
-                rec.fotoUrl = URL.createObjectURL(tempFotoFile);
+                rec.fotoUrl = await fileToDataUrl(tempFotoFile);
                 payloadRecord.fotoName = tempFotoFile.name;
                 payloadRecord.fotoMime = tempFotoFile.type || 'image/jpeg';
                 if (gasUrl) payloadRecord.fotoBase64 = await fileToBase64(tempFotoFile);
             }
             if (tempIjazahFile) {
                 rec.ijazahName = tempIjazahFile.name;
-                rec.ijazahUrl = URL.createObjectURL(tempIjazahFile);
+                rec.ijazahUrl = await fileToDataUrl(tempIjazahFile);
                 payloadRecord.ijazahName = tempIjazahFile.name;
                 if (gasUrl) payloadRecord.ijazahBase64 = await fileToBase64(tempIjazahFile);
             }
             if (tempTranskripFile) {
                 rec.transkripName = tempTranskripFile.name;
-                rec.transkripUrl = URL.createObjectURL(tempTranskripFile);
+                rec.transkripUrl = await fileToDataUrl(tempTranskripFile);
                 payloadRecord.transkripName = tempTranskripFile.name;
                 if (gasUrl) payloadRecord.transkripBase64 = await fileToBase64(tempTranskripFile);
             }
@@ -2879,14 +2888,14 @@ function doPost(e) {
                     if (!rec) continue;
                     const lower = file.name.toLowerCase();
                     const isTranskrip = lower.includes('transkrip');
-                    const url = URL.createObjectURL(file);
+                    const dataUrl = await fileToDataUrl(file);
 
                     if (isTranskrip) {
                         rec.transkripName = file.name;
-                        rec.transkripUrl = url;
+                        rec.transkripUrl = dataUrl;
                     } else {
                         rec.ijazahName = file.name;
-                        rec.ijazahUrl = url;
+                        rec.ijazahUrl = dataUrl;
                     }
                     matchedCount++;
 
@@ -2975,10 +2984,10 @@ function doPost(e) {
                     const baseName = file.name.replace(/\.[^/.]+$/, '').trim();
                     const rec = archiveRecords.find(r => r.nisn && (String(r.nisn).trim() === baseName || baseName.includes(String(r.nisn).trim())));
                     if (!rec) continue;
-                    const url = URL.createObjectURL(file);
+                    const dataUrl = await fileToDataUrl(file);
 
                     rec.fotoName = file.name;
-                    rec.fotoUrl = url;
+                    rec.fotoUrl = dataUrl;
                     matchedCount++;
 
                     if (gasUrl) {
