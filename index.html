@@ -2627,7 +2627,7 @@ function doPost(e) {
                     btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Menyinkronkan ${syncedRecords.length} data...`;
                 }
                 try {
-                    const CHUNK_SIZE = 50;
+                    const CHUNK_SIZE = 25;
                     const totalChunks = Math.ceil(syncedRecords.length / CHUNK_SIZE);
                     for (let i = 0; i < syncedRecords.length; i += CHUNK_SIZE) {
                         const chunk = syncedRecords.slice(i, i + CHUNK_SIZE);
@@ -2642,6 +2642,9 @@ function doPost(e) {
                             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                             body: JSON.stringify({ action: 'upsertBatch', records: chunk })
                         });
+                        if (i + CHUNK_SIZE < syncedRecords.length) {
+                            await new Promise(resolve => setTimeout(resolve, 400));
+                        }
                     }
                     showToast(`Import selesai: ${added} data baru, ${updated} diperbarui (tersimpan di aplikasi & Google Sheets).`, 'success');
                 } catch (err) {
