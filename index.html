@@ -2355,18 +2355,27 @@ function doPost(e) {
 
             if (gasUrl) {
                 let failCount = 0;
-                for (const rec of syncedRecords) {
-                    try {
-                        await fetch(gasUrl, {
-                            method: 'POST',
-                            mode: 'no-cors',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ action: 'upsert', record: rec })
-                        });
-                    } catch (err) {
-                        failCount++;
-                        console.error('Bulk data sync error:', err);
+                const BATCH_SIZE = 10;
+                const total = syncedRecords.length;
+                for (let i = 0; i < total; i += BATCH_SIZE) {
+                    const batch = syncedRecords.slice(i, i + BATCH_SIZE);
+                    if (btn) {
+                        const done = Math.min(i + batch.length, total);
+                        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Mengirim ${done}/${total}...`;
                     }
+                    await Promise.all(batch.map(async (rec) => {
+                        try {
+                            await fetch(gasUrl, {
+                                method: 'POST',
+                                mode: 'no-cors',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ action: 'upsert', record: rec })
+                            });
+                        } catch (err) {
+                            failCount++;
+                            console.error('Bulk data sync error:', err);
+                        }
+                    }));
                 }
                 if (failCount === 0) {
                     showToast(`Import selesai: ${added} data baru, ${updated} diperbarui (tersimpan di aplikasi & Google Sheets).`, 'success');
