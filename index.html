@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SIMDIZANI - SMP Negeri 3 Blanakan</title>
+    <!-- Favicon & Bookmark Icon -->
+    <link rel="icon" type="image/png" href="https://cdn.phototourl.com/anon/2027-01-01-9f3b14b9-ee5e-4e4b-88f2-3d2dea94d263.png">
+    <link rel="apple-touch-icon" href="https://cdn.phototourl.com/anon/2027-01-01-9f3b14b9-ee5e-4e4b-88f2-3d2dea94d263.png">
     <!-- Google Fonts: Plus Jakarta Sans & Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1101,6 +1104,24 @@ function doPost(e) {
         function applySchoolLogo() {
             const url = (SCHOOL_LOGO_URL || '').trim();
             if (!url) return;
+
+            // Sinkronkan favicon & icon bookmark dengan SCHOOL_LOGO_URL
+            let iconLink = document.querySelector("link[rel='icon']");
+            if (!iconLink) {
+                iconLink = document.createElement('link');
+                iconLink.rel = 'icon';
+                document.head.appendChild(iconLink);
+            }
+            iconLink.href = url;
+
+            let appleLink = document.querySelector("link[rel='apple-touch-icon']");
+            if (!appleLink) {
+                appleLink = document.createElement('link');
+                appleLink.rel = 'apple-touch-icon';
+                document.head.appendChild(appleLink);
+            }
+            appleLink.href = url;
+
             document.querySelectorAll('.brand-logo-box').forEach(box => {
                 const img = document.createElement('img');
                 img.src = url;
