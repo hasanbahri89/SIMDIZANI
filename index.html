@@ -2633,7 +2633,7 @@ function doPost(e) {
                         const chunk = syncedRecords.slice(i, i + CHUNK_SIZE);
                         const chunkNum = Math.floor(i / CHUNK_SIZE) + 1;
                         showLoading(
-                            'Mengunggah ke Spreadsheet...',
+                            'Mengunggah ke Database...',
                             `Mengirim paket ${chunkNum} dari ${totalChunks} (${Math.min(i + CHUNK_SIZE, syncedRecords.length)}/${syncedRecords.length} data)...`
                         );
                         await fetch(gasUrl, {
