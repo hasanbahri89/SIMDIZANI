@@ -235,6 +235,19 @@
     <!-- ==================== TOAST NOTIFICATION CONTAINER ==================== -->
     <div id="toastContainer" class="fixed bottom-5 right-5 z-[100] flex flex-col gap-3 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
+    <!-- ==================== GLOBAL LOADING POPUP ==================== -->
+    <div id="globalLoadingModal" class="fixed inset-0 z-[110] hidden items-center justify-center bg-slate-900/45 backdrop-blur-sm p-4">
+        <div class="neu-card w-full max-w-sm p-6 text-center animate-fade-in">
+            <div class="w-16 h-16 rounded-full neu-inset-sm flex items-center justify-center text-neu-teal mx-auto mb-4">
+                <i class="fa-solid fa-spinner fa-spin text-3xl"></i>
+            </div>
+            <h3 id="loadingModalTitle" class="text-lg font-extrabold text-neu-navy mb-1">Memproses Data...</h3>
+            <p id="loadingModalSubtitle" class="text-xs text-neu-muted leading-relaxed">
+                Menghubungkan aplikasi dengan Google Sheets. Mohon tunggu sebentar.
+            </p>
+        </div>
+    </div>
+
     <!-- ==================== LOGIN VIEW ==================== -->
     <section id="loginView" class="min-h-[92vh] flex items-center justify-center animate-fade-in">
         <div class="w-full max-w-lg">
@@ -1223,6 +1236,24 @@ function doPost(e) {
         // ============================================================
         // 3. TOAST NOTIFICATION SYSTEM
         // ============================================================
+        function showLoading(title = 'Memproses Data...', subtitle = 'Menghubungkan aplikasi dengan Google Sheets. Mohon tunggu sebentar.') {
+            const modal = document.getElementById('globalLoadingModal');
+            const titleEl = document.getElementById('loadingModalTitle');
+            const subEl = document.getElementById('loadingModalSubtitle');
+            if (!modal) return;
+            if (titleEl) titleEl.textContent = title;
+            if (subEl) subEl.textContent = subtitle;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function hideLoading() {
+            const modal = document.getElementById('globalLoadingModal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
         function showToast(message, type = 'info') {
             const container = document.getElementById('toastContainer');
             if (!container) return;
@@ -1741,6 +1772,7 @@ function doPost(e) {
             showToast(existing ? 'Arsip berhasil diperbarui.' : 'Arsip baru berhasil ditambahkan.', 'success');
 
             if (gasUrl) {
+                showLoading('Menyimpan ke Spreadsheet...', 'Mengirim data arsip dan dokumen ke Google Sheets & Drive.');
                 try {
                     await fetch(gasUrl, {
                         method: 'POST',
@@ -1750,6 +1782,8 @@ function doPost(e) {
                     });
                 } catch (err) {
                     console.error('Sync upsert error:', err);
+                } finally {
+                    hideLoading();
                 }
             }
         }
@@ -1806,29 +1840,34 @@ function doPost(e) {
                 updateStats();
 
                 if (gasUrl) {
-                    const BATCH_SIZE = 10;
-                    for (let i = 0; i < toDelete.length; i += BATCH_SIZE) {
-                        const batch = toDelete.slice(i, i + BATCH_SIZE);
-                        await Promise.all(batch.map(async (rec) => {
-                            try {
-                                await fetch(gasUrl, {
-                                    method: 'POST',
-                                    mode: 'no-cors',
-                                    headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({ action: 'delete', id: rec.id, nisn: rec.nisn })
-                                });
-                            } catch (err) {
-                                console.error('Batch delete sync error:', err);
-                            }
-                        }));
+                    showLoading('Menghapus dari Spreadsheet...', `Menghapus ${toDelete.length} data arsip dari Google Sheets.`);
+                    try {
+                        const BATCH_SIZE = 10;
+                        for (let i = 0; i < toDelete.length; i += BATCH_SIZE) {
+                            const batch = toDelete.slice(i, i + BATCH_SIZE);
+                            await Promise.all(batch.map(async (rec) => {
+                                try {
+                                    await fetch(gasUrl, {
+                                        method: 'POST',
+                                        mode: 'no-cors',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({ action: 'delete', id: rec.id, nisn: rec.nisn })
+                                    });
+                                } catch (err) {
+                                    console.error('Batch delete sync error:', err);
+                                }
+                            }));
+                        }
+                        // Kirim juga satu request deleteBatch untuk Apps Script versi baru
+                        await fetch(gasUrl, {
+                            method: 'POST',
+                            mode: 'no-cors',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ action: 'deleteBatch', ids: idList, nisns: nisnList })
+                        }).catch(() => {});
+                    } finally {
+                        hideLoading();
                     }
-                    // Kirim juga satu request deleteBatch untuk Apps Script versi baru
-                    fetch(gasUrl, {
-                        method: 'POST',
-                        mode: 'no-cors',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ action: 'deleteBatch', ids: idList, nisns: nisnList })
-                    }).catch(() => {});
                 }
                 showToast(`${toDelete.length} data arsip berhasil dihapus dari aplikasi & Spreadsheet.`, 'success');
                 return;
@@ -1847,12 +1886,19 @@ function doPost(e) {
                 showToast('Data arsip berhasil dihapus dari aplikasi & Spreadsheet.', 'success');
 
                 if (gasUrl) {
-                    fetch(gasUrl, {
-                        method: 'POST',
-                        mode: 'no-cors',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ action: 'delete', id: idToDelete, nisn: nisnToDelete })
-                    }).catch(err => console.error('Delete sync error:', err));
+                    showLoading('Menghapus dari Spreadsheet...', 'Menghapus data arsip dari Google Sheets.');
+                    try {
+                        await fetch(gasUrl, {
+                            method: 'POST',
+                            mode: 'no-cors',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ action: 'delete', id: idToDelete, nisn: nisnToDelete })
+                        });
+                    } catch (err) {
+                        console.error('Delete sync error:', err);
+                    } finally {
+                        hideLoading();
+                    }
                 }
                 return;
             }
@@ -2080,6 +2126,9 @@ function doPost(e) {
                 if (showNotif) showToast('Masukkan URL Google Apps Script di menu Koneksi Drive/Sheet terlebih dahulu.', 'warning');
                 return;
             }
+            if (showNotif) {
+                showLoading('Menyinkronkan Data...', 'Mengambil data terbaru dari Google Sheets.');
+            }
             try {
                 const res = await fetch(gasUrl, {
                     method: 'GET',
@@ -2106,6 +2155,8 @@ function doPost(e) {
                     const info = document.getElementById('lastSyncInfo');
                     if (info) info.textContent = 'Terakhir sinkron: Gagal terhubung (mode offline/CORS)';
                 }
+            } finally {
+                if (showNotif) hideLoading();
             }
         }
 
@@ -2558,6 +2609,7 @@ function doPost(e) {
             updateStats();
 
             if (gasUrl) {
+                showLoading('Mengunggah ke Spreadsheet...', `Menyinkronkan ${syncedRecords.length} data arsip secara paralel ke Google Sheets.`);
                 if (btn) {
                     btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Menyinkronkan ${syncedRecords.length} data...`;
                 }
@@ -2579,6 +2631,8 @@ function doPost(e) {
                 } catch (err) {
                     console.error('Bulk batch sync error:', err);
                     showToast(`Tersimpan di aplikasi (${added} baru, ${updated} diperbarui), namun gagal mengirim ke Spreadsheet.`, 'warning');
+                } finally {
+                    hideLoading();
                 }
             } else {
                 showToast(`Import selesai: ${added} data baru, ${updated} diperbarui (tersimpan di aplikasi).`, 'success');
@@ -2620,38 +2674,46 @@ function doPost(e) {
             if (bulkPdfFiles.length === 0) return;
             let matchedCount = 0;
 
-            for (const file of bulkPdfFiles) {
-                const rec = archiveRecords.find(r => r.nisn && file.name.includes(String(r.nisn)));
-                if (!rec) continue;
-                const lower = file.name.toLowerCase();
-                const isTranskrip = lower.includes('transkrip');
-                const url = URL.createObjectURL(file);
+            if (gasUrl) {
+                showLoading('Mengunggah File PDF...', `Mencocokkan dan mengirim ${bulkPdfFiles.length} file PDF ke Google Drive & Sheets.`);
+            }
 
-                if (isTranskrip) {
-                    rec.transkripName = file.name;
-                    rec.transkripUrl = url;
-                } else {
-                    rec.ijazahName = file.name;
-                    rec.ijazahUrl = url;
-                }
-                matchedCount++;
+            try {
+                for (const file of bulkPdfFiles) {
+                    const rec = archiveRecords.find(r => r.nisn && file.name.includes(String(r.nisn)));
+                    if (!rec) continue;
+                    const lower = file.name.toLowerCase();
+                    const isTranskrip = lower.includes('transkrip');
+                    const url = URL.createObjectURL(file);
 
-                if (gasUrl) {
-                    try {
-                        const base64 = await fileToBase64(file);
-                        const payloadRecord = { ...rec };
-                        if (isTranskrip) payloadRecord.transkripBase64 = base64;
-                        else payloadRecord.ijazahBase64 = base64;
-                        await fetch(gasUrl, {
-                            method: 'POST',
-                            mode: 'no-cors',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ action: 'upsert', record: payloadRecord })
-                        });
-                    } catch (err) {
-                        console.error('Bulk PDF sync error:', err);
+                    if (isTranskrip) {
+                        rec.transkripName = file.name;
+                        rec.transkripUrl = url;
+                    } else {
+                        rec.ijazahName = file.name;
+                        rec.ijazahUrl = url;
+                    }
+                    matchedCount++;
+
+                    if (gasUrl) {
+                        try {
+                            const base64 = await fileToBase64(file);
+                            const payloadRecord = { ...rec };
+                            if (isTranskrip) payloadRecord.transkripBase64 = base64;
+                            else payloadRecord.ijazahBase64 = base64;
+                            await fetch(gasUrl, {
+                                method: 'POST',
+                                mode: 'no-cors',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ action: 'upsert', record: payloadRecord })
+                            });
+                        } catch (err) {
+                            console.error('Bulk PDF sync error:', err);
+                        }
                     }
                 }
+            } finally {
+                if (gasUrl) hideLoading();
             }
 
             saveLocalRecords();
