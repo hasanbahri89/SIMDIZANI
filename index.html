@@ -835,6 +835,12 @@
                         <i class="fa-solid fa-users-gear text-indigo-600"></i> Kelola Akun Admin
                     </h2>
                     <p class="text-xs text-neu-muted mt-0.5">Khusus <strong>Super Admin</strong>: Tambah atau hapus akun administrator aplikasi</p>
+                </div>
+                <button type="button" onclick="closeManageAdminsModal()" class="neu-btn neu-btn-icon text-neu-muted hover:text-red-600" title="Tutup">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
             <!-- Form Tambah / Edit Admin -->
             <form id="addAdminForm" onsubmit="handleAddAdmin(event)" class="neu-inset-sm p-4 mb-5 space-y-3">
                 <input type="hidden" id="editAdminId">
