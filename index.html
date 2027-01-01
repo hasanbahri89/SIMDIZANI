@@ -1,0 +1,2096 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIMDIZANI - SMP Negeri 3 Blanakan</title>
+    <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- SheetJS (xlsx) for real Excel .xlsx export -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        neu: {
+                            bg: '#e0e5ec',
+                            light: '#ffffff',
+                            dark: '#a3b1c6',
+                            text: '#334155',
+                            muted: '#64748b',
+                            navy: '#1e3a8a',
+                            teal: '#0f766e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Core Neumorphism Design System */
+        :root {
+            --bg-color: #e0e5ec;
+            --shadow-light: #ffffff;
+            --shadow-dark: #a3b1c6;
+            --primary-navy: #1e3a8a;
+            --primary-teal: #0f766e;
+            --text-main: #2d3748;
+            --text-muted: #64748b;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Raised Neumorphic Surface */
+        .neu-card {
+            background: var(--bg-color);
+            border-radius: 20px;
+            box-shadow: 9px 9px 18px var(--shadow-dark), -9px -9px 18px var(--shadow-light);
+            transition: all 0.25s ease;
+        }
+
+        .neu-card-sm {
+            background: var(--bg-color);
+            border-radius: 14px;
+            box-shadow: 5px 5px 10px var(--shadow-dark), -5px -5px 10px var(--shadow-light);
+        }
+
+        /* Inset / Pressed Neumorphic Surface */
+        .neu-inset {
+            background: var(--bg-color);
+            border-radius: 14px;
+            box-shadow: inset 5px 5px 10px var(--shadow-dark), inset -5px -5px 10px var(--shadow-light);
+        }
+
+        .neu-inset-sm {
+            background: var(--bg-color);
+            border-radius: 10px;
+            box-shadow: inset 3px 3px 6px var(--shadow-dark), inset -3px -3px 6px var(--shadow-light);
+        }
+
+        /* Neumorphic Inputs */
+        .neu-input {
+            width: 100%;
+            background: var(--bg-color);
+            border: 1px solid transparent;
+            border-radius: 12px;
+            padding: 0.75rem 1rem;
+            color: var(--text-main);
+            font-size: 0.925rem;
+            outline: none;
+            box-shadow: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light);
+            transition: all 0.2s ease;
+        }
+
+        .neu-input:focus {
+            border-color: rgba(30, 58, 138, 0.35);
+            box-shadow: inset 5px 5px 10px var(--shadow-dark), inset -5px -5px 10px var(--shadow-light), 0 0 0 3px rgba(30, 58, 138, 0.12);
+        }
+
+        /* Neumorphic Buttons */
+        .neu-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            background: var(--bg-color);
+            color: var(--text-main);
+            font-weight: 600;
+            border-radius: 12px;
+            padding: 0.65rem 1.25rem;
+            border: none;
+            cursor: pointer;
+            box-shadow: 5px 5px 10px var(--shadow-dark), -5px -5px 10px var(--shadow-light);
+            transition: all 0.2s ease;
+            user-select: none;
+        }
+
+        .neu-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 7px 7px 14px var(--shadow-dark), -7px -7px 14px var(--shadow-light);
+        }
+
+        .neu-btn:active {
+            transform: translateY(0);
+            box-shadow: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light);
+        }
+
+        .neu-btn-primary {
+            background: linear-gradient(135deg, #1e3a8a, #2563eb);
+            color: #ffffff;
+            box-shadow: 5px 5px 12px rgba(30, 58, 138, 0.32), -4px -4px 10px var(--shadow-light);
+        }
+
+        .neu-btn-primary:hover {
+            background: linear-gradient(135deg, #1e40af, #1d4ed8);
+            box-shadow: 7px 7px 16px rgba(30, 58, 138, 0.4), -4px -4px 10px var(--shadow-light);
+        }
+
+        .neu-btn-primary:active {
+            box-shadow: inset 3px 3px 8px rgba(0, 0, 0, 0.28);
+        }
+
+        .neu-btn-teal {
+            background: linear-gradient(135deg, #0f766e, #0d9488);
+            color: #ffffff;
+            box-shadow: 5px 5px 12px rgba(15, 118, 110, 0.3), -4px -4px 10px var(--shadow-light);
+        }
+
+        .neu-btn-teal:hover {
+            background: linear-gradient(135deg, #115e59, #0f766e);
+        }
+
+        .neu-btn-danger {
+            background: linear-gradient(135deg, #dc2626, #ef4444);
+            color: #ffffff;
+            box-shadow: 4px 4px 10px rgba(220, 38, 38, 0.28), -3px -3px 8px var(--shadow-light);
+        }
+
+        .neu-btn-icon {
+            width: 38px;
+            height: 38px;
+            padding: 0;
+            border-radius: 10px;
+        }
+
+        /* Active Tab State */
+        .neu-tab-active {
+            background: var(--bg-color);
+            color: var(--primary-navy);
+            box-shadow: 4px 4px 8px var(--shadow-dark), -4px -4px 8px var(--shadow-light);
+            font-weight: 700;
+        }
+
+        /* Drag and Drop Zone */
+        .drop-zone {
+            border: 2px dashed #94a3b8;
+            border-radius: 14px;
+            transition: all 0.2s ease;
+        }
+
+        .drop-zone.dragover {
+            border-color: var(--primary-navy);
+            background: rgba(30, 58, 138, 0.06);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg-color);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #b8c2d1;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Animations */
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(14px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeInUp 0.35s ease forwards;
+        }
+
+        @keyframes pulseDot {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.25); opacity: 0.7; }
+        }
+        .pulse-dot {
+            animation: pulseDot 2s infinite;
+        }
+    </style>
+</head>
+<body class="p-3 sm:p-5 md:p-6">
+
+    <!-- ==================== TOAST NOTIFICATION CONTAINER ==================== -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-[100] flex flex-col gap-3 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- ==================== LOGIN VIEW ==================== -->
+    <section id="loginView" class="min-h-[92vh] flex items-center justify-center animate-fade-in">
+        <div class="w-full max-w-lg">
+            <!-- Brand Header -->
+            <div class="text-center mb-7">
+                <div class="brand-logo-box inline-flex items-center justify-center w-20 h-20 rounded-2xl neu-card mb-4 text-neu-navy overflow-hidden p-2">
+                    <i class="fa-solid fa-graduation-cap text-4xl"></i>
+                </div>
+                <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-neu-navy">SIMDIZANI</h1>
+                <p class="text-sm sm:text-base font-medium text-neu-muted mt-1">
+                    Sistem Manajemen Digitalisasi Ijazah & Transkrip Nilai
+                </p>
+                <div class="inline-flex items-center gap-2 mt-2.5 px-4 py-1.5 rounded-full neu-inset-sm text-xs font-bold text-neu-teal tracking-wide uppercase">
+                    <i class="fa-solid fa-school"></i> SMP Negeri 3 Blanakan
+                </div>
+            </div>
+
+            <!-- Login Card -->
+            <div class="neu-card p-6 sm:p-8">
+                <!-- Role Switcher Tabs -->
+                <div class="neu-inset p-1.5 rounded-2xl grid grid-cols-2 gap-1.5 mb-6" role="tablist">
+                    <button id="tabAlumni" type="button" onclick="switchLoginRole('alumni')"
+                        class="py-2.5 px-4 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2 neu-tab-active">
+                        <i class="fa-solid fa-user-graduate"></i> Alumni
+                    </button>
+                    <button id="tabAdmin" type="button" onclick="switchLoginRole('admin')"
+                        class="py-2.5 px-4 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2 text-neu-muted hover:text-neu-navy">
+                        <i class="fa-solid fa-user-shield"></i> Admin
+                    </button>
+                </div>
+
+                <!-- Alumni Login Form -->
+                <form id="alumniLoginForm" onsubmit="handleAlumniLogin(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neu-muted mb-1.5 ml-1">
+                            Nomor Induk Siswa Nasional (NISN)
+                        </label>
+                        <div class="relative">
+                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-neu-muted">
+                                <i class="fa-solid fa-id-card"></i>
+                            </span>
+                            <input type="text" id="loginNisn" class="neu-input pl-10" placeholder="Contoh: 0081234567" required inputmode="numeric">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neu-muted mb-1.5 ml-1">
+                            Tanggal Lahir
+                        </label>
+                        <div class="relative">
+                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-neu-muted">
+                                <i class="fa-solid fa-calendar-day"></i>
+                            </span>
+                            <input type="date" id="loginTglLahir" class="neu-input pl-10" required>
+                        </div>
+                    </div>
+                    <button type="submit" class="neu-btn neu-btn-primary w-full py-3.5 mt-2 text-base">
+                        <i class="fa-solid fa-right-to-bracket"></i> Masuk sebagai Alumni
+                    </button>
+                </form>
+
+                <!-- Admin Login Form -->
+                <form id="adminLoginForm" onsubmit="handleAdminLogin(event)" class="space-y-4 hidden">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neu-muted mb-1.5 ml-1">
+                            Username Admin
+                        </label>
+                        <div class="relative">
+                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-neu-muted">
+                                <i class="fa-solid fa-user-tie"></i>
+                            </span>
+                            <input type="text" id="loginUsername" class="neu-input pl-10" placeholder="Masukkan username" required>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-neu-muted mb-1.5 ml-1">
+                            Password
+                        </label>
+                        <div class="relative">
+                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-neu-muted">
+                                <i class="fa-solid fa-lock"></i>
+                            </span>
+                            <input type="password" id="loginPassword" class="neu-input pl-10 pr-10" placeholder="Masukkan password" required>
+                            <button type="button" onclick="togglePasswordVisibility()" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-neu-muted hover:text-neu-navy">
+                                <i id="eyeIcon" class="fa-solid fa-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <button type="submit" class="neu-btn neu-btn-teal w-full py-3.5 mt-2 text-base">
+                        <i class="fa-solid fa-shield-halved"></i> Masuk sebagai Admin
+                    </button>
+                </form>
+            </div>
+
+            <!-- Footer -->
+            <div class="text-center mt-5">
+                <p class="text-xs font-semibold text-neu-muted">
+                    @2027 SMP Negeri 3 Blanakan . Kabupaten Subang . Provinsi Jawa Barat
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== ADMIN DASHBOARD ==================== -->
+    <div id="adminDashboard" class="hidden max-w-7xl mx-auto animate-fade-in">
+        <!-- Top Navigation Bar -->
+        <header class="neu-card p-4 sm:px-6 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5">
+                <div class="brand-logo-box w-12 h-12 rounded-xl neu-inset-sm flex items-center justify-center text-neu-navy shrink-0 overflow-hidden p-1.5">
+                    <i class="fa-solid fa-graduation-cap text-2xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-extrabold text-neu-navy leading-tight">SIMDIZANI</h1>
+                    <p id="adminRoleLabel" class="text-xs font-medium text-neu-muted">Panel Administrator &bull; SMP Negeri 3 Blanakan</p>
+                </div>
+            </div>
+            <div class="flex items-center flex-wrap gap-2.5">
+                <button onclick="syncWithGoogleSheets(true)" id="btnSyncNow" class="neu-btn py-2 px-3.5 text-xs sm:text-sm text-neu-teal" title="Sinkronkan Sekarang">
+                    <i class="fa-solid fa-rotate"></i> <span class="hidden sm:inline">Sync</span>
+                </button>
+                <button onclick="openManageAdminsModal()" id="btnManageAdmins" class="hidden neu-btn py-2 px-3.5 text-xs sm:text-sm text-indigo-700" title="Kelola Akun Admin (Khusus Super Admin)">
+                    <i class="fa-solid fa-users-gear"></i> <span class="hidden md:inline">Kelola Admin</span>
+                </button>
+                <button onclick="openSettingsModal()" id="btnDriveSettings" class="hidden neu-btn py-2 px-3.5 text-xs sm:text-sm text-neu-navy" title="Integrasi Google Apps Script (Khusus Super Admin)">
+                    <i class="fa-brands fa-google-drive"></i> <span class="hidden md:inline">Koneksi Drive/Sheet</span>
+                </button>
+                <button onclick="logout()" class="neu-btn py-2 px-3.5 text-xs sm:text-sm text-red-600">
+                    <i class="fa-solid fa-right-from-bracket"></i> <span class="hidden sm:inline">Keluar</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Stats Cards Grid -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 mb-6">
+            <div class="neu-card p-5 flex items-center gap-4">
+                <div class="w-13 h-13 p-3.5 rounded-2xl neu-inset-sm text-neu-navy shrink-0">
+                    <i class="fa-solid fa-folder-open text-2xl"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-wider text-neu-muted">Total Arsip Alumni</p>
+                    <h3 id="statTotal" class="text-2xl sm:text-3xl font-extrabold text-neu-navy mt-0.5">0</h3>
+                </div>
+            </div>
+            <div class="neu-card p-5 flex items-center gap-4">
+                <div class="w-13 h-13 p-3.5 rounded-2xl neu-inset-sm text-neu-teal shrink-0">
+                    <i class="fa-solid fa-file-certificate fa-file-signature text-2xl"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-wider text-neu-muted">Ijazah Tersimpan</p>
+                    <h3 id="statIjazah" class="text-2xl sm:text-3xl font-extrabold text-neu-teal mt-0.5">0</h3>
+                </div>
+            </div>
+            <div class="neu-card p-5 flex items-center gap-4">
+                <div class="w-13 h-13 p-3.5 rounded-2xl neu-inset-sm text-blue-600 shrink-0">
+                    <i class="fa-solid fa-file-lines text-2xl"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-wider text-neu-muted">Transkrip Tersimpan</p>
+                    <h3 id="statTranskrip" class="text-2xl sm:text-3xl font-extrabold text-blue-600 mt-0.5">0</h3>
+                </div>
+            </div>
+            <div class="neu-card p-5 flex items-center gap-4">
+                <div class="w-13 h-13 p-3.5 rounded-2xl neu-inset-sm text-indigo-600 shrink-0">
+                    <i class="fa-solid fa-calendar-check text-2xl"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-wider text-neu-muted">Angkatan Terbanyak</p>
+                    <h3 id="statTopYear" class="text-2xl sm:text-3xl font-extrabold text-indigo-600 mt-0.5">-</h3>
+                </div>
+            </div>
+        </section>
+
+        <!-- Action & Filter Toolbar -->
+        <section class="neu-card p-4 sm:p-5 mb-6">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <!-- Search & Filters -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
+                    <div class="relative sm:col-span-1">
+                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-neu-muted">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                        </span>
+                        <input type="text" id="adminSearchInput" oninput="renderAdminTable()" class="neu-input pl-10 py-2.5 text-sm" placeholder="Cari Nama, NISN, No. Ijazah...">
+                    </div>
+                    <select id="filterTahun" onchange="renderAdminTable()" class="neu-input py-2.5 text-sm font-medium cursor-pointer">
+                        <option value="">Semua Tahun Lulus</option>
+                    </select>
+                    <select id="filterKelas" onchange="renderAdminTable()" class="neu-input py-2.5 text-sm font-medium cursor-pointer">
+                        <option value="">Semua Kelas</option>
+                    </select>
+                </div>
+
+                <!-- Buttons -->
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <button onclick="openBulkUploadModal()" class="neu-btn py-2.5 px-4 text-sm text-indigo-700 hover:text-indigo-800">
+                        <i class="fa-solid fa-file-arrow-up text-indigo-600"></i> Unggah Masal
+                    </button>
+                    <button onclick="exportToExcel()" class="neu-btn py-2.5 px-4 text-sm text-emerald-700 hover:text-emerald-800">
+                        <i class="fa-solid fa-file-excel text-emerald-600"></i> Ekspor Excel
+                    </button>
+                    <button onclick="openDeleteFilteredModal()" class="neu-btn py-2.5 px-4 text-sm text-red-600 hover:text-red-700" title="Hapus semua data yang tampil sesuai filter">
+                        <i class="fa-solid fa-trash-can"></i> Hapus Semua
+                    </button>
+                    <button onclick="openArchiveModal()" class="neu-btn neu-btn-primary py-2.5 px-5 text-sm">
+                        <i class="fa-solid fa-plus"></i> Tambah Arsip
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Responsive Data Table Card -->
+        <section class="neu-card p-4 sm:p-6 overflow-hidden">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-bold text-neu-navy flex items-center gap-2">
+                    <i class="fa-solid fa-database"></i> Daftar Arsip Digital Alumni
+                </h2>
+                <span id="lastSyncInfo" class="text-xs text-neu-muted font-medium">Terakhir sinkron: -</span>
+            </div>
+
+            <div class="overflow-x-auto rounded-xl neu-inset p-1">
+                <table class="w-full text-left border-collapse min-w-[780px]">
+                    <thead>
+                        <tr class="text-xs font-bold uppercase tracking-wider text-neu-muted border-b border-slate-300/60">
+                            <th class="py-3.5 px-4">Alumni & NISN</th>
+                            <th class="py-3.5 px-4">Tempat, Tgl Lahir</th>
+                            <th class="py-3.5 px-4">Lulus / Kelas</th>
+                            <th class="py-3.5 px-4">No. Seri Ijazah</th>
+                            <th class="py-3.5 px-4 text-center">File Ijazah</th>
+                            <th class="py-3.5 px-4 text-center">File Transkrip</th>
+                            <th class="py-3.5 px-4 text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminTableBody" class="text-sm divide-y divide-slate-300/40">
+                        <!-- Rendered dynamically -->
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="emptyTableState" class="hidden text-center py-12 text-neu-muted">
+                <i class="fa-solid fa-folder-open text-4xl mb-3 opacity-50"></i>
+                <p class="font-semibold">Tidak ada data arsip yang ditemukan.</p>
+                <p class="text-xs mt-1">Ubah kata kunci pencarian atau klik "Tambah Arsip" untuk menambahkan data baru.</p>
+            </div>
+        </section>
+
+        <footer class="text-center text-xs text-neu-muted py-6 mt-2">
+            &copy; 2027 <strong>SIMDIZANI</strong> &bull; SMP Negeri 3 Blanakan, Subang, Jawa Barat.
+        </footer>
+    </div>
+
+    <!-- ==================== ALUMNI DASHBOARD ==================== -->
+    <div id="alumniDashboard" class="hidden max-w-5xl mx-auto animate-fade-in">
+        <!-- Top Bar -->
+        <header class="neu-card p-4 sm:px-6 mb-6 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="brand-logo-box w-11 h-11 rounded-xl neu-inset-sm flex items-center justify-center text-neu-navy shrink-0 overflow-hidden p-1">
+                    <i class="fa-solid fa-graduation-cap text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-extrabold text-neu-navy leading-tight">SIMDIZANI</h1>
+                    <p class="text-xs text-neu-muted">Portal Alumni &bull; SMP Negeri 3 Blanakan</p>
+                </div>
+            </div>
+            <button onclick="logout()" class="neu-btn py-2 px-4 text-xs sm:text-sm text-red-600">
+                <i class="fa-solid fa-right-from-bracket"></i> Keluar
+            </button>
+        </header>
+
+        <!-- Welcome & Identity Card -->
+        <section class="neu-card p-6 sm:p-8 mb-6">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                <div class="flex items-center gap-4">
+                    <div id="alumniAvatar" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl neu-inset flex items-center justify-center text-2xl sm:text-3xl font-extrabold text-neu-navy shrink-0">
+                        SR
+                    </div>
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full neu-inset-sm text-xs font-bold text-neu-teal mb-1.5">
+                            <i class="fa-solid fa-circle-check"></i> Alumni Terverifikasi
+                        </span>
+                        <h2 id="alumniNameDisplay" class="text-2xl sm:text-3xl font-extrabold text-neu-navy">-</h2>
+                        <p class="text-sm text-neu-muted font-medium">NISN: <span id="alumniNisnDisplay" class="font-bold text-neu-text">-</span></p>
+                    </div>
+                </div>
+                <div class="neu-inset-sm p-4 grid grid-cols-2 sm:grid-cols-3 gap-4 text-center md:text-left">
+                    <div>
+                        <p class="text-[11px] font-bold uppercase text-neu-muted">Tahun Lulus</p>
+                        <p id="alumniYearDisplay" class="text-base font-extrabold text-neu-navy mt-0.5">-</p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] font-bold uppercase text-neu-muted">Kelas Terakhir</p>
+                        <p id="alumniClassDisplay" class="text-base font-extrabold text-neu-teal mt-0.5">-</p>
+                    </div>
+                    <div class="col-span-2 sm:col-span-1">
+                        <p class="text-[11px] font-bold uppercase text-neu-muted">Tempat, Tgl Lahir</p>
+                        <p id="alumniDobDisplay" class="text-base font-bold text-neu-text mt-0.5">-</p>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-5 pt-4 border-t border-slate-300/60 flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span class="text-neu-muted font-medium">Nomor Seri Ijazah:</span>
+                <span id="alumniSerialDisplay" class="font-mono font-bold text-neu-navy neu-inset-sm px-3 py-1 rounded-lg">-</span>
+            </div>
+        </section>
+
+        <!-- Digital Documents Cards -->
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+            <!-- Ijazah Card -->
+            <div class="neu-card p-6 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-start justify-between mb-4">
+                        <div class="w-14 h-14 rounded-2xl neu-inset-sm flex items-center justify-center text-neu-teal">
+                            <i class="fa-solid fa-file-signature text-2xl"></i>
+                        </div>
+                        <span id="alumniIjazahStatus" class="text-xs font-bold px-3 py-1 rounded-full neu-inset-sm text-emerald-700">
+                            Tersedia
+                        </span>
+                    </div>
+                    <h3 class="text-xl font-extrabold text-neu-navy">Dokumen Ijazah (PDF)</h3>
+                    <p id="alumniIjazahFilename" class="text-xs text-neu-muted mt-1 font-mono break-all">Ijazah.pdf</p>
+                    <p class="text-sm text-neu-muted mt-3">Salinan digital resmi Ijazah SMP Negeri 3 Blanakan yang telah terverifikasi.</p>
+                </div>
+                <div class="flex flex-wrap gap-3 mt-6">
+                    <button id="btnAlumniPreviewIjazah" class="neu-btn flex-1 py-3 text-sm text-neu-navy">
+                        <i class="fa-solid fa-eye"></i> Pratinjau
+                    </button>
+                    <button id="btnAlumniDownloadIjazah" class="neu-btn neu-btn-primary flex-1 py-3 text-sm">
+                        <i class="fa-solid fa-download"></i> Unduh PDF
+                    </button>
+                </div>
+            </div>
+
+            <!-- Transkrip Card -->
+            <div class="neu-card p-6 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-start justify-between mb-4">
+                        <div class="w-14 h-14 rounded-2xl neu-inset-sm flex items-center justify-center text-blue-600">
+                            <i class="fa-solid fa-file-lines text-2xl"></i>
+                        </div>
+                        <span id="alumniTranskripStatus" class="text-xs font-bold px-3 py-1 rounded-full neu-inset-sm text-emerald-700">
+                            Tersedia
+                        </span>
+                    </div>
+                    <h3 class="text-xl font-extrabold text-neu-navy">Transkrip Nilai (PDF)</h3>
+                    <p id="alumniTranskripFilename" class="text-xs text-neu-muted mt-1 font-mono break-all">Transkrip.pdf</p>
+                    <p class="text-sm text-neu-muted mt-3">Salinan digital resmi daftar nilai/transkrip kelulusan peserta didik.</p>
+                </div>
+                <div class="flex flex-wrap gap-3 mt-6">
+                    <button id="btnAlumniPreviewTranskrip" class="neu-btn flex-1 py-3 text-sm text-neu-navy">
+                        <i class="fa-solid fa-eye"></i> Pratinjau
+                    </button>
+                    <button id="btnAlumniDownloadTranskrip" class="neu-btn neu-btn-teal flex-1 py-3 text-sm">
+                        <i class="fa-solid fa-download"></i> Unduh PDF
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Public Archive Status Checker (Privacy Safe) -->
+        <section class="neu-card p-6">
+            <h3 class="text-base font-bold text-neu-navy mb-1 flex items-center gap-2">
+                <i class="fa-solid fa-magnifying-glass text-neu-teal"></i> Cek Ketersediaan Arsip Publik
+            </h3>
+            <p class="text-xs text-neu-muted mb-4">Demi privasi, pencarian ini hanya menampilkan status ketersediaan dokumen tanpa membuka isi file alumni lain.</p>
+            <div class="flex flex-col sm:flex-row gap-3">
+                <input type="text" id="publicSearchInput" class="neu-input text-sm" placeholder="Masukkan NISN atau Nama Lengkap Alumni...">
+                <button onclick="checkPublicArchive()" class="neu-btn neu-btn-primary px-6 text-sm shrink-0">
+                    <i class="fa-solid fa-search"></i> Cek Status
+                </button>
+            </div>
+            <div id="publicSearchResult" class="mt-4 hidden"></div>
+        </section>
+    </div>
+
+    <!-- ==================== MODAL: TAMBAH / EDIT ARSIP ==================== -->
+    <div id="archiveModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 overflow-y-auto">
+        <div class="neu-card w-full max-w-2xl p-6 sm:p-8 my-auto relative animate-fade-in">
+            <div class="flex items-center justify-between mb-6">
+                <h2 id="archiveModalTitle" class="text-xl font-extrabold text-neu-navy">Tambah Arsip Alumni</h2>
+                <button onclick="closeArchiveModal()" class="neu-btn neu-btn-icon text-neu-muted hover:text-red-600">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="archiveForm" onsubmit="handleSaveArchive(event)" class="space-y-4">
+                <input type="hidden" id="editRecordId">
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-neu-muted mb-1 ml-1">NISN *</label>
+                        <input type="text" id="formNisn" class="neu-input text-sm" placeholder="Contoh: 0081234567" required>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-neu-muted mb-1 ml-1">Nama Lengkap *</label>
+                        <input type="text" id="formNama" class="neu-input text-sm" placeholder="Nama sesuai Ijazah" required>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-neu-muted mb-1 ml-1">Tempat Lahir *</label>
+                        <input type="text" id="formTempatLahir" class="neu-input text-sm" placeholder="Contoh: Subang" required>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-neu-muted mb-1 ml-1">Tanggal Lahir *</label>
+                        <input type="date" id="formTglLahir" class="neu-input text-sm" required>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold uppercase text-neu-muted mb-1 ml-1">Nomor Seri Ijazah *</label>
+                        <input type="text" id="formNoIjazah" class="neu-input text-sm font-mono" placeholder="DN-02/D-SMP/2023/001" required>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-neu-muted mb-1 ml-1">Tahun Lulus *</label>
+                        <input type="number" id="formTahun" class="neu-input text-sm" placeholder="2023" min="2000" max="2035" required>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-neu-muted mb-1 ml-1">Kelas Terakhir *</label>
+                        <input type="text" id="formKelas" class="neu-input text-sm" placeholder="Contoh: IX-A" required>
+                    </div>
+                </div>
+
+                <!-- File Upload Drag & Drop Zones -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-neu-muted mb-1.5 ml-1">File PDF Ijazah</label>
+                        <div id="dropIjazah" class="drop-zone neu-inset-sm p-4 text-center cursor-pointer" onclick="document.getElementById('fileIjazah').click()">
+                            <input type="file" id="fileIjazah" accept="application/pdf" class="hidden" onchange="handleFileSelect(event, 'ijazah')">
+                            <i class="fa-solid fa-cloud-arrow-up text-2xl text-neu-teal mb-1.5"></i>
+                            <p id="labelIjazah" class="text-xs font-semibold text-neu-text">Klik atau tarik file PDF</p>
+                            <p class="text-[11px] text-neu-muted mt-0.5">Maks. 10 MB (.pdf)</p>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-neu-muted mb-1.5 ml-1">File PDF Transkrip Nilai</label>
+                        <div id="dropTranskrip" class="drop-zone neu-inset-sm p-4 text-center cursor-pointer" onclick="document.getElementById('fileTranskrip').click()">
+                            <input type="file" id="fileTranskrip" accept="application/pdf" class="hidden" onchange="handleFileSelect(event, 'transkrip')">
+                            <i class="fa-solid fa-cloud-arrow-up text-2xl text-blue-600 mb-1.5"></i>
+                            <p id="labelTranskrip" class="text-xs font-semibold text-neu-text">Klik atau tarik file PDF</p>
+                            <p class="text-[11px] text-neu-muted mt-0.5">Maks. 10 MB (.pdf)</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-3 pt-4">
+                    <button type="button" onclick="closeArchiveModal()" class="neu-btn py-2.5 px-5 text-sm">Batal</button>
+                    <button type="submit" id="btnSaveArchive" class="neu-btn neu-btn-primary py-2.5 px-6 text-sm">
+                        <i class="fa-solid fa-floppy-disk"></i> Simpan Arsip
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: UNGGAH MASAL (BULK UPLOAD) ==================== -->
+    <div id="bulkUploadModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 overflow-y-auto">
+        <div class="neu-card w-full max-w-2xl p-6 sm:p-8 my-auto relative animate-fade-in">
+            <div class="flex items-center justify-between mb-5">
+                <div>
+                    <h2 class="text-xl font-extrabold text-neu-navy flex items-center gap-2">
+                        <i class="fa-solid fa-file-arrow-up text-indigo-600"></i> Unggah Masal Data & File
+                    </h2>
+                    <p class="text-xs text-neu-muted mt-0.5">Import banyak data alumni via Excel/CSV atau unggah puluhan file PDF sekaligus</p>
+                </div>
+                <button onclick="closeBulkUploadModal()" class="neu-btn neu-btn-icon text-neu-muted hover:text-red-600">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Tabs -->
+            <div class="neu-inset p-1.5 rounded-2xl grid grid-cols-2 gap-1.5 mb-5" role="tablist">
+                <button id="bulkTabData" type="button" onclick="switchBulkTab('data')"
+                    class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 neu-tab-active">
+                    <i class="fa-solid fa-file-excel"></i> Import Data (Excel/CSV)
+                </button>
+                <button id="bulkTabPdf" type="button" onclick="switchBulkTab('pdf')"
+                    class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 text-neu-muted hover:text-neu-navy">
+                    <i class="fa-solid fa-file-pdf"></i> Unggah PDF Masal
+                </button>
+            </div>
+
+            <!-- Panel 1: Import Data Excel / CSV -->
+            <div id="bulkPanelData" class="space-y-4">
+                <div class="neu-inset-sm p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="text-xs text-neu-muted leading-relaxed">
+                        <strong class="text-neu-navy block mb-0.5">Format Kolom Template:</strong>
+                        NISN, Nama Lengkap, Tempat Lahir, Tanggal Lahir (<code class="font-mono">YYYY-MM-DD</code>), No. Ijazah, Tahun Lulus, Kelas.
+                    </div>
+                    <button type="button" onclick="downloadBulkTemplate()" class="neu-btn py-2 px-3.5 text-xs text-emerald-700 shrink-0">
+                        <i class="fa-solid fa-download"></i> Unduh Template
+                    </button>
+                </div>
+
+                <div id="dropBulkData" class="drop-zone neu-inset-sm p-6 text-center cursor-pointer" onclick="document.getElementById('fileBulkData').click()">
+                    <input type="file" id="fileBulkData" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleBulkDataSelect(event)">
+                    <i class="fa-solid fa-table text-3xl text-emerald-600 mb-2"></i>
+                    <p id="labelBulkData" class="text-sm font-semibold text-neu-text">Klik atau tarik file Excel (.xlsx/.xls) atau CSV ke sini</p>
+                    <p class="text-[11px] text-neu-muted mt-1">Data dengan NISN yang sama akan diperbarui otomatis</p>
+                </div>
+
+                <div id="bulkDataPreview" class="hidden neu-inset-sm p-3.5 max-h-40 overflow-y-auto text-xs"></div>
+
+                <div class="flex items-center justify-end gap-3 pt-2">
+                    <button type="button" onclick="closeBulkUploadModal()" class="neu-btn py-2.5 px-5 text-sm">Batal</button>
+                    <button type="button" id="btnProcessBulkData" onclick="processBulkDataImport()" disabled class="neu-btn neu-btn-primary py-2.5 px-6 text-sm disabled:opacity-50 disabled:cursor-not-allowed">
+                        <i class="fa-solid fa-check-double"></i> Import Data
+                    </button>
+                </div>
+            </div>
+
+            <!-- Panel 2: Unggah PDF Masal -->
+            <div id="bulkPanelPdf" class="space-y-4 hidden">
+                <div class="neu-inset-sm p-4 text-xs text-neu-muted leading-relaxed">
+                    <strong class="text-neu-navy block mb-1">Aturan Penamaan File PDF (Pencocokan Otomatis):</strong>
+                    Sertakan <strong>NISN</strong> dan jenis dokumen pada nama file. Contoh:
+                    <div class="flex flex-wrap gap-2 mt-1.5 font-mono text-[11px]">
+                        <span class="px-2 py-0.5 rounded bg-white/50 text-neu-teal">Ijazah_0081234567.pdf</span>
+                        <span class="px-2 py-0.5 rounded bg-white/50 text-blue-700">Transkrip_0081234567.pdf</span>
+                    </div>
+                </div>
+
+                <div id="dropBulkPdf" class="drop-zone neu-inset-sm p-6 text-center cursor-pointer" onclick="document.getElementById('fileBulkPdf').click()">
+                    <input type="file" id="fileBulkPdf" accept="application/pdf" multiple class="hidden" onchange="handleBulkPdfSelect(event)">
+                    <i class="fa-solid fa-file-pdf text-3xl text-red-500 mb-2"></i>
+                    <p id="labelBulkPdf" class="text-sm font-semibold text-neu-text">Klik atau tarik banyak file PDF sekaligus</p>
+                    <p class="text-[11px] text-neu-muted mt-1">Bisa pilih puluhan file PDF dalam satu kali unggah</p>
+                </div>
+
+                <div id="bulkPdfPreview" class="hidden neu-inset-sm p-3.5 max-h-44 overflow-y-auto text-xs space-y-1.5"></div>
+
+                <div class="flex items-center justify-end gap-3 pt-2">
+                    <button type="button" onclick="closeBulkUploadModal()" class="neu-btn py-2.5 px-5 text-sm">Batal</button>
+                    <button type="button" id="btnProcessBulkPdf" onclick="processBulkPdfUpload()" disabled class="neu-btn neu-btn-teal py-2.5 px-6 text-sm disabled:opacity-50 disabled:cursor-not-allowed">
+                        <i class="fa-solid fa-cloud-arrow-up"></i> Unggah & Cocokkan PDF
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: PENGATURAN GOOGLE DRIVE & SHEETS ==================== -->
+    <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 overflow-y-auto">
+        <div class="neu-card w-full max-w-3xl p-6 sm:p-8 my-auto relative animate-fade-in">
+            <div class="flex items-center justify-between mb-5">
+                <div>
+                    <h2 class="text-xl font-extrabold text-neu-navy flex items-center gap-2">
+                        <i class="fa-brands fa-google-drive text-neu-teal"></i> Integrasi Google Drive & Sheets
+                    </h2>
+                    <p class="text-xs text-neu-muted mt-0.5">Sinkronisasi real-time dua arah menggunakan Google Apps Script Web App</p>
+                </div>
+                <button onclick="closeSettingsModal()" class="neu-btn neu-btn-icon text-neu-muted hover:text-red-600">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="space-y-5">
+                <!-- Status & URL Input -->
+                <div class="neu-inset-sm p-4">
+                    <label class="block text-xs font-bold uppercase text-neu-navy mb-2">URL Web App Google Apps Script</label>
+                    <div class="flex flex-col sm:flex-row gap-2.5">
+                        <input type="url" id="gasUrlInput" class="neu-input text-sm font-mono flex-1" placeholder="https://script.google.com/macros/s/AKfycb.../exec">
+                        <button type="button" onclick="saveGasSettings()" class="neu-btn neu-btn-teal px-5 text-sm shrink-0">
+                            <i class="fa-solid fa-plug"></i> Simpan & Hubungkan
+                        </button>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-3 mt-3">
+                        <div class="flex items-center gap-2 text-xs">
+                            <span class="font-bold text-neu-muted">Auto-Sync Interval:</span>
+                            <select id="autoSyncInterval" onchange="updateAutoSync()" class="neu-input py-1 px-2.5 text-xs w-auto">
+                                <option value="0">Nonaktif</option>
+                                <option value="15">Setiap 15 detik</option>
+                                <option value="30" selected>Setiap 30 detik</option>
+                                <option value="60">Setiap 60 detik</option>
+                            </select>
+                        </div>
+                        <button type="button" onclick="syncWithGoogleSheets(true)" class="neu-btn py-1.5 px-3 text-xs text-neu-navy">
+                            <i class="fa-solid fa-rotate"></i> Tes Sinkronisasi Sekarang
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Code.gs Ready-to-Use -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="text-sm font-bold text-neu-navy">Kode Google Apps Script (<code class="font-mono text-neu-teal">Code.gs</code>)</h3>
+                        <button type="button" onclick="copyGasCode()" class="neu-btn py-1.5 px-3 text-xs text-neu-primary">
+                            <i class="fa-regular fa-copy"></i> Salin Kode
+                        </button>
+                    </div>
+                    <p class="text-xs text-neu-muted mb-2">
+                        Buka Google Spreadsheet Anda &rarr; menu <strong>Ekstensi &rarr; Apps Script</strong> &rarr; tempel kode berikut &rarr; klik <strong>Terapkan (Deploy) &rarr; Deployment Baru &rarr; Aplikasi Web</strong> (Akses: <em>Siapa saja</em>).
+                    </p>
+                    <pre id="gasCodeBlock" class="neu-inset p-4 rounded-xl text-[11px] font-mono text-slate-700 overflow-x-auto max-h-64 leading-relaxed"></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: KELOLA ADMIN (SUPER ADMIN ONLY) ==================== -->
+    <div id="manageAdminsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 overflow-y-auto">
+        <div class="neu-card w-full max-w-2xl p-6 sm:p-8 my-auto relative animate-fade-in">
+            <div class="flex items-center justify-between mb-5">
+                <div>
+                    <h2 class="text-xl font-extrabold text-neu-navy flex items-center gap-2">
+                        <i class="fa-solid fa-users-gear text-indigo-600"></i> Kelola Akun Admin
+                    </h2>
+                    <p class="text-xs text-neu-muted mt-0.5">Khusus <strong>Super Admin</strong>: Tambah atau hapus akun administrator aplikasi</p>
+                </div>
+                <button onclick="closeManageAdminsModal()" class="neu-btn neu-btn-icon text-neu-muted hover:text-red-600">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Form Tambah Admin -->
+            <form id="addAdminForm" onsubmit="handleAddAdmin(event)" class="neu-inset-sm p-4 mb-5 space-y-3">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-neu-navy">Tambah Admin Baru</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold text-neu-muted mb-1 ml-1">Nama Lengkap *</label>
+                        <input type="text" id="newAdminName" class="neu-input py-2 text-sm" placeholder="Contoh: Operator TU" required>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-neu-muted mb-1 ml-1">Role *</label>
+                        <select id="newAdminRole" class="neu-input py-2 text-sm font-medium cursor-pointer">
+                            <option value="admin">Admin Biasa</option>
+                            <option value="superadmin">Super Admin</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-neu-muted mb-1 ml-1">Username *</label>
+                        <input type="text" id="newAdminUsername" class="neu-input py-2 text-sm font-mono" placeholder="Contoh: operator1" required>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-neu-muted mb-1 ml-1">Password *</label>
+                        <input type="password" id="newAdminPassword" class="neu-input py-2 text-sm" placeholder="Minimal 4 karakter" minlength="4" required>
+                    </div>
+                </div>
+                <div class="flex justify-end pt-1">
+                    <button type="submit" class="neu-btn neu-btn-primary py-2 px-5 text-xs sm:text-sm">
+                        <i class="fa-solid fa-user-plus"></i> Tambahkan Admin
+                    </button>
+                </div>
+            </form>
+
+            <!-- Daftar Admin -->
+            <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-neu-muted mb-2 ml-1">Daftar Akun Terdaftar</h3>
+                <div class="overflow-x-auto rounded-xl neu-inset p-1">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                            <tr class="text-[11px] font-bold uppercase tracking-wider text-neu-muted border-b border-slate-300/60">
+                                <th class="py-2.5 px-3">Nama & Username</th>
+                                <th class="py-2.5 px-3">Role</th>
+                                <th class="py-2.5 px-3 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminUsersTableBody" class="divide-y divide-slate-300/40">
+                            <!-- Rendered dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: PREVIEW PDF ==================== -->
+    <div id="previewModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-3 sm:p-6">
+        <div class="neu-card w-full max-w-4xl h-[88vh] flex flex-col p-4 sm:p-6 animate-fade-in">
+            <div class="flex items-center justify-between gap-3 mb-4">
+                <div class="truncate">
+                    <h3 id="previewTitle" class="text-lg font-extrabold text-neu-navy truncate">Pratinjau Dokumen PDF</h3>
+                    <p id="previewSubtitle" class="text-xs text-neu-muted font-mono truncate"></p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button id="btnPreviewDownload" class="neu-btn neu-btn-primary py-2 px-4 text-xs sm:text-sm">
+                        <i class="fa-solid fa-download"></i> Unduh
+                    </button>
+                    <button onclick="closePreviewModal()" class="neu-btn neu-btn-icon text-neu-muted hover:text-red-600">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="flex-1 neu-inset rounded-xl overflow-hidden bg-white relative">
+                <iframe id="pdfPreviewFrame" class="w-full h-full border-0" title="PDF Preview"></iframe>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: KONFIRMASI HAPUS ==================== -->
+    <div id="deleteModal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+        <div class="neu-card w-full max-w-md p-6 text-center animate-fade-in">
+            <div class="w-16 h-16 rounded-full neu-inset-sm flex items-center justify-center text-red-500 mx-auto mb-4">
+                <i class="fa-solid fa-triangle-exclamation text-3xl"></i>
+            </div>
+            <h3 class="text-lg font-extrabold text-neu-navy mb-1">Hapus Data Arsip?</h3>
+            <p class="text-sm text-neu-muted mb-6">
+                Anda akan menghapus arsip milik <strong id="deleteTargetName" class="text-neu-text">-</strong>. Tindakan ini tidak dapat dibatalkan.
+            </p>
+            <div class="flex items-center justify-center gap-3">
+                <button onclick="closeDeleteModal()" class="neu-btn px-5 py-2.5 text-sm">Batal</button>
+                <button onclick="confirmDeleteRecord()" class="neu-btn neu-btn-danger px-6 py-2.5 text-sm">
+                    <i class="fa-solid fa-trash"></i> Ya, Hapus
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== APPLICATION LOGIC ==================== -->
+    <script>
+        // ============================================================
+        // 1. STATE & KONFIGURASI AWAL
+        // ============================================================
+        // Tempelkan URL Logo Sekolah di sini (contoh: 'https://example.com/logo-smpn3.png')
+        const SCHOOL_LOGO_URL = 'https://cdn.phototourl.com/anon/2027-01-01-9f3b14b9-ee5e-4e4b-88f2-3d2dea94d263.png';
+
+        // Tempelkan URL Web App Google Apps Script di sini agar tersimpan permanen di semua perangkat
+        // Contoh: 'https://script.google.com/macros/s/AKfycb.../exec'
+        const DEFAULT_GAS_URL = '';
+
+        const STORAGE_KEY = 'simdizani_records_v1';
+        const ADMINS_STORAGE_KEY = 'simdizani_admins_v1';
+        const GAS_URL_KEY = 'simdizani_gas_url';
+        const SYNC_INTERVAL_KEY = 'simdizani_sync_interval';
+
+        const DEFAULT_ADMINS = [
+            {
+                id: 'adm-super',
+                nama: 'Super Administrator',
+                username: 'superadmin',
+                password: 'super123',
+                role: 'superadmin'
+            },
+            {
+                id: 'adm-1',
+                nama: 'Administrator Sekolah',
+                username: 'admin',
+                password: 'admin123',
+                role: 'admin'
+            }
+        ];
+
+        const DEFAULT_RECORDS = [];
+
+        const GAS_CODE_TEMPLATE = `const FOLDER_NAME = 'SIMDIZANI_SMPN3_BLANAKAN';
+const SHEET_NAME = 'Data_Arsip';
+
+function getSheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(SHEET_NAME);
+    sheet.appendRow(['id', 'nisn', 'nama', 'tempatLahir', 'tglLahir', 'noIjazah', 'tahunLulus', 'kelas', 'ijazahName', 'ijazahUrl', 'transkripName', 'transkripUrl']);
+  }
+  return sheet;
+}
+
+function getOrCreateFolder() {
+  const folders = DriveApp.getFoldersByName(FOLDER_NAME);
+  return folders.hasNext() ? folders.next() : DriveApp.createFolder(FOLDER_NAME);
+}
+
+function doGet(e) {
+  const sheet = getSheet();
+  const rows = sheet.getDataRange().getValues();
+  const headers = rows[0] || [];
+  const data = rows.slice(1).filter(r => r[0]).map(r => {
+    const obj = {};
+    headers.forEach((h, i) => obj[h] = r[i] instanceof Date ? Utilities.formatDate(r[i], 'Asia/Jakarta', 'yyyy-MM-dd') : r[i]);
+    return obj;
+  });
+  return ContentService.createTextOutput(JSON.stringify({ status: 'ok', data }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  const payload = JSON.parse(e.postData.contents);
+  const sheet = getSheet();
+  const action = payload.action;
+
+  if (action === 'upsert') {
+    const rec = payload.record;
+    const folder = getOrCreateFolder();
+    if (rec.ijazahBase64) {
+      const blob = Utilities.newBlob(Utilities.base64Decode(rec.ijazahBase64), 'application/pdf', rec.ijazahName);
+      const file = folder.createFile(blob);
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      rec.ijazahUrl = file.getUrl();
+    }
+    if (rec.transkripBase64) {
+      const blob = Utilities.newBlob(Utilities.base64Decode(rec.transkripBase64), 'application/pdf', rec.transkripName);
+      const file = folder.createFile(blob);
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      rec.transkripUrl = file.getUrl();
+    }
+    const rows = sheet.getDataRange().getValues();
+    let rowIndex = -1;
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]) === String(rec.id)) { rowIndex = i + 1; break; }
+    }
+    const values = [rec.id, rec.nisn, rec.nama, rec.tempatLahir || '', rec.tglLahir, rec.noIjazah, rec.tahunLulus, rec.kelas, rec.ijazahName || '', rec.ijazahUrl || '', rec.transkripName || '', rec.transkripUrl || ''];
+    if (rowIndex > 0) sheet.getRange(rowIndex, 1, 1, values.length).setValues([values]);
+    else sheet.appendRow(values);
+    return ContentService.createTextOutput(JSON.stringify({ status: 'ok', record: rec }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (action === 'delete') {
+    const rows = sheet.getDataRange().getValues();
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]) === String(payload.id)) {
+        sheet.deleteRow(i + 1);
+        break;
+      }
+    }
+    return ContentService.createTextOutput(JSON.stringify({ status: 'ok' }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  return ContentService.createTextOutput(JSON.stringify({ status: 'error', message: 'Unknown action' }))
+    .setMimeType(ContentService.MimeType.JSON);
+}`;
+
+        let archiveRecords = [];
+        let adminUsers = [];
+        let currentUser = null;
+        let currentRole = null;
+        let gasUrl = '';
+        let syncTimer = null;
+        let deleteTargetId = null;
+        let isDeleteFilteredMode = false;
+        let tempIjazahFile = null;
+        let tempTranskripFile = null;
+
+        // ============================================================
+        // 2. INISIALISASI APLIKASI
+        // ============================================================
+        function initApp() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                archiveRecords = saved ? JSON.parse(saved) : [...DEFAULT_RECORDS];
+                if (!saved) saveLocalRecords();
+
+                const savedAdmins = localStorage.getItem(ADMINS_STORAGE_KEY);
+                adminUsers = savedAdmins ? JSON.parse(savedAdmins) : [...DEFAULT_ADMINS];
+                if (!savedAdmins) saveAdminUsers();
+
+                // Prioritaskan URL permanen di script agar sama di semua perangkat
+                gasUrl = (DEFAULT_GAS_URL || '').trim() || localStorage.getItem(GAS_URL_KEY) || '';
+                const intervalSec = localStorage.getItem(SYNC_INTERVAL_KEY) || '30';
+
+                const gasUrlInput = document.getElementById('gasUrlInput');
+                if (gasUrlInput) gasUrlInput.value = gasUrl;
+
+                const syncSelect = document.getElementById('autoSyncInterval');
+                if (syncSelect) syncSelect.value = intervalSec;
+
+                const codeBlock = document.getElementById('gasCodeBlock');
+                if (codeBlock) codeBlock.textContent = GAS_CODE_TEMPLATE;
+
+                applySchoolLogo();
+                setupDropZones();
+                updateSyncBadges();
+                updateAutoSync();
+
+                if (gasUrl) {
+                    syncWithGoogleSheets(false);
+                }
+            } catch (err) {
+                console.error('Init error:', err);
+                archiveRecords = [...DEFAULT_RECORDS];
+            }
+        }
+
+        function applySchoolLogo() {
+            const url = (SCHOOL_LOGO_URL || '').trim();
+            if (!url) return;
+            document.querySelectorAll('.brand-logo-box').forEach(box => {
+                const img = document.createElement('img');
+                img.src = url;
+                img.alt = 'Logo SMP Negeri 3 Blanakan';
+                img.className = 'w-full h-full object-contain';
+                img.onerror = () => {
+                    box.innerHTML = `<i class="fa-solid fa-graduation-cap text-2xl"></i>`;
+                };
+                box.innerHTML = '';
+                box.appendChild(img);
+            });
+        }
+
+        function saveLocalRecords() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(archiveRecords));
+        }
+
+        function saveAdminUsers() {
+            localStorage.setItem(ADMINS_STORAGE_KEY, JSON.stringify(adminUsers));
+        }
+
+        // ============================================================
+        // 3. TOAST NOTIFICATION SYSTEM
+        // ============================================================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            if (!container) return;
+
+            const styles = {
+                success: { icon: 'fa-circle-check', color: 'text-emerald-600' },
+                error: { icon: 'fa-circle-xmark', color: 'text-red-600' },
+                warning: { icon: 'fa-triangle-exclamation', color: 'text-amber-600' },
+                info: { icon: 'fa-circle-info', color: 'text-neu-navy' }
+            };
+            const st = styles[type] || styles.info;
+
+            const toast = document.createElement('div');
+            toast.className = 'neu-card-sm p-3.5 flex items-center gap-3 text-sm font-semibold text-neu-text pointer-events-auto animate-fade-in';
+            toast.innerHTML = `
+                <i class="fa-solid ${st.icon} ${st.color} text-lg shrink-0"></i>
+                <span class="leading-snug">${message}</span>
+            `;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(8px)';
+                toast.style.transition = 'all 0.25s ease';
+                setTimeout(() => toast.remove(), 260);
+            }, 3500);
+        }
+
+        // ============================================================
+        // 4. LOGIN & AUTHENTICATION
+        // ============================================================
+        function switchLoginRole(role) {
+            const tabAlumni = document.getElementById('tabAlumni');
+            const tabAdmin = document.getElementById('tabAdmin');
+            const formAlumni = document.getElementById('alumniLoginForm');
+            const formAdmin = document.getElementById('adminLoginForm');
+
+            if (role === 'alumni') {
+                tabAlumni.classList.add('neu-tab-active');
+                tabAlumni.classList.remove('text-neu-muted');
+                tabAdmin.classList.remove('neu-tab-active');
+                tabAdmin.classList.add('text-neu-muted');
+                formAlumni.classList.remove('hidden');
+                formAdmin.classList.add('hidden');
+            } else {
+                tabAdmin.classList.add('neu-tab-active');
+                tabAdmin.classList.remove('text-neu-muted');
+                tabAlumni.classList.remove('neu-tab-active');
+                tabAlumni.classList.add('text-neu-muted');
+                formAdmin.classList.remove('hidden');
+                formAlumni.classList.add('hidden');
+            }
+        }
+
+        function fillAlumniDemo(nisn, tgl) {
+            document.getElementById('loginNisn').value = nisn;
+            document.getElementById('loginTglLahir').value = tgl;
+        }
+
+        function fillAdminDemo() {
+            document.getElementById('loginUsername').value = 'admin';
+            document.getElementById('loginPassword').value = 'admin123';
+        }
+
+        function fillSuperAdminDemo() {
+            document.getElementById('loginUsername').value = 'superadmin';
+            document.getElementById('loginPassword').value = 'super123';
+        }
+
+        function togglePasswordVisibility() {
+            const input = document.getElementById('loginPassword');
+            const icon = document.getElementById('eyeIcon');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.className = 'fa-solid fa-eye-slash';
+            } else {
+                input.type = 'password';
+                icon.className = 'fa-solid fa-eye';
+            }
+        }
+
+        function handleAlumniLogin(e) {
+            e.preventDefault();
+            const nisn = document.getElementById('loginNisn').value.trim();
+            const tgl = document.getElementById('loginTglLahir').value.trim();
+
+            const match = archiveRecords.find(r => String(r.nisn) === nisn && String(r.tglLahir) === tgl);
+            if (!match) {
+                showToast('NISN atau Tanggal Lahir tidak ditemukan dalam arsip.', 'error');
+                return;
+            }
+
+            currentUser = match;
+            currentRole = 'alumni';
+            document.getElementById('loginView').classList.add('hidden');
+            document.getElementById('adminDashboard').classList.add('hidden');
+            document.getElementById('alumniDashboard').classList.remove('hidden');
+            renderAlumniDashboard(match);
+            showToast(`Selamat datang, ${match.nama}!`, 'success');
+        }
+
+        function handleAdminLogin(e) {
+            e.preventDefault();
+            const user = document.getElementById('loginUsername').value.trim();
+            const pass = document.getElementById('loginPassword').value.trim();
+
+            const account = adminUsers.find(a => a.username === user && a.password === pass);
+            if (account) {
+                currentRole = account.role;
+                currentUser = account;
+                document.getElementById('loginView').classList.add('hidden');
+                document.getElementById('alumniDashboard').classList.add('hidden');
+                document.getElementById('adminDashboard').classList.remove('hidden');
+
+                // Update Role Badge & Super Administrator Menu Visibility
+                const roleLabel = document.getElementById('adminRoleLabel');
+                const btnManageAdmins = document.getElementById('btnManageAdmins');
+                const btnDriveSettings = document.getElementById('btnDriveSettings');
+                if (isPrimarySuperAdmin()) {
+                    roleLabel.textContent = `Super Administrator (${account.nama}) • SMP Negeri 3 Blanakan`;
+                    btnManageAdmins.classList.remove('hidden');
+                } else {
+                    roleLabel.textContent = `${account.role === 'superadmin' ? 'Super Admin' : 'Admin'} (${account.nama}) • SMP Negeri 3 Blanakan`;
+                    btnManageAdmins.classList.add('hidden');
+                }
+                if (btnDriveSettings) {
+                    if (account.role === 'superadmin') btnDriveSettings.classList.remove('hidden');
+                    else btnDriveSettings.classList.add('hidden');
+                }
+
+                refreshFilters();
+                renderAdminTable();
+                updateStats();
+                showToast(`Berhasil masuk sebagai ${account.role === 'superadmin' ? 'Super Admin' : 'Admin'} (${account.nama}).`, 'success');
+            } else {
+                showToast('Username atau Password admin salah.', 'error');
+            }
+        }
+
+        function isPrimarySuperAdmin() {
+            return Boolean(currentUser && currentRole === 'superadmin' && currentUser.username === 'superadmin');
+        }
+
+        function logout() {
+            currentUser = null;
+            currentRole = null;
+            const btnManageAdmins = document.getElementById('btnManageAdmins');
+            const btnDriveSettings = document.getElementById('btnDriveSettings');
+            if (btnManageAdmins) btnManageAdmins.classList.add('hidden');
+            if (btnDriveSettings) btnDriveSettings.classList.add('hidden');
+            document.getElementById('adminDashboard').classList.add('hidden');
+            document.getElementById('alumniDashboard').classList.add('hidden');
+            document.getElementById('loginView').classList.remove('hidden');
+            showToast('Anda telah keluar dari aplikasi.', 'info');
+        }
+
+        // ============================================================
+        // 5. ADMIN DASHBOARD: STATS, FILTER & TABEL
+        // ============================================================
+        function getFilteredRecords() {
+            const q = (document.getElementById('adminSearchInput')?.value || '').trim().toLowerCase();
+            const tahun = document.getElementById('filterTahun')?.value || '';
+            const kelas = document.getElementById('filterKelas')?.value || '';
+
+            return archiveRecords.filter(r => {
+                const matchQ = !q ||
+                    String(r.nama || '').toLowerCase().includes(q) ||
+                    String(r.nisn || '').toLowerCase().includes(q) ||
+                    String(r.noIjazah || '').toLowerCase().includes(q);
+                const matchTahun = !tahun || String(r.tahunLulus) === tahun;
+                const matchKelas = !kelas || String(r.kelas) === kelas;
+                return matchQ && matchTahun && matchKelas;
+            }).sort((a, b) => {
+                const yearA = parseInt(a.tahunLulus, 10) || 0;
+                const yearB = parseInt(b.tahunLulus, 10) || 0;
+                if (yearB !== yearA) return yearB - yearA; // Tahun Lulus Terbaru
+                return String(a.nama || '').localeCompare(String(b.nama || ''), 'id', { sensitivity: 'base' }); // Nama A-Z
+            });
+        }
+
+        function refreshFilters() {
+            const filterTahun = document.getElementById('filterTahun');
+            const filterKelas = document.getElementById('filterKelas');
+            if (!filterTahun || !filterKelas) return;
+
+            const prevTahun = filterTahun.value;
+            const prevKelas = filterKelas.value;
+
+            const years = [...new Set(archiveRecords.map(r => r.tahunLulus).filter(Boolean))].sort().reverse();
+            const classes = [...new Set(archiveRecords.map(r => r.kelas).filter(Boolean))].sort();
+
+            filterTahun.innerHTML = `<option value="">Semua Tahun Lulus</option>` +
+                years.map(y => `<option value="${y}">${y}</option>`).join('');
+            filterKelas.innerHTML = `<option value="">Semua Kelas</option>` +
+                classes.map(c => `<option value="${c}">${c}</option>`).join('');
+
+            if (years.includes(prevTahun)) filterTahun.value = prevTahun;
+            if (classes.includes(prevKelas)) filterKelas.value = prevKelas;
+        }
+
+        function updateStats() {
+            const total = archiveRecords.length;
+            const ijazah = archiveRecords.filter(r => r.ijazahName || r.ijazahUrl).length;
+            const transkrip = archiveRecords.filter(r => r.transkripName || r.transkripUrl).length;
+
+            const yearCounts = {};
+            archiveRecords.forEach(r => {
+                if (r.tahunLulus) yearCounts[r.tahunLulus] = (yearCounts[r.tahunLulus] || 0) + 1;
+            });
+            let topYear = '-';
+            let maxCount = 0;
+            for (const [y, c] of Object.entries(yearCounts)) {
+                if (c > maxCount) { maxCount = c; topYear = y; }
+            }
+
+            const elTotal = document.getElementById('statTotal');
+            const elIjazah = document.getElementById('statIjazah');
+            const elTranskrip = document.getElementById('statTranskrip');
+            const elTopYear = document.getElementById('statTopYear');
+
+            if (elTotal) elTotal.textContent = total;
+            if (elIjazah) elIjazah.textContent = ijazah;
+            if (elTranskrip) elTranskrip.textContent = transkrip;
+            if (elTopYear) elTopYear.textContent = topYear;
+        }
+
+        function renderAdminTable() {
+            const tbody = document.getElementById('adminTableBody');
+            const emptyState = document.getElementById('emptyTableState');
+            if (!tbody || !emptyState) return;
+
+            const rows = getFilteredRecords();
+            if (rows.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            tbody.innerHTML = rows.map(r => {
+                const hasIjazah = Boolean(r.ijazahName || r.ijazahUrl);
+                const hasTranskrip = Boolean(r.transkripName || r.transkripUrl);
+                const ttl = `${r.tempatLahir || '-'}, ${formatTanggalIndo(r.tglLahir)}`;
+                return `
+                    <tr class="hover:bg-white/40 transition-colors">
+                        <td class="py-3.5 px-4 max-w-[240px]">
+                            <div class="font-bold text-neu-navy break-words whitespace-normal leading-snug">${r.nama}</div>
+                            <div class="text-xs text-neu-muted font-mono mt-0.5">${r.nisn}</div>
+                        </td>
+                        <td class="py-3.5 px-4 text-xs text-neu-text whitespace-nowrap">${ttl}</td>
+                        <td class="py-3.5 px-4 whitespace-nowrap">
+                            <span class="font-bold text-neu-navy">${r.tahunLulus || '-'}</span>
+                            <span class="text-xs text-neu-muted block">${r.kelas || '-'}</span>
+                        </td>
+                        <td class="py-3.5 px-4 font-mono text-xs text-neu-text whitespace-nowrap">${r.noIjazah || '-'}</td>
+                        <td class="py-3.5 px-4 text-center">
+                            ${hasIjazah
+                                ? `<button onclick="openPreviewModal('${r.id}', 'ijazah')" class="neu-btn py-1.5 px-3 text-xs text-neu-teal">
+                                    <i class="fa-solid fa-file-pdf"></i> Lihat
+                                   </button>`
+                                : `<span class="text-xs text-neu-muted italic">Belum ada</span>`
+                            }
+                        </td>
+                        <td class="py-3.5 px-4 text-center">
+                            ${hasTranskrip
+                                ? `<button onclick="openPreviewModal('${r.id}', 'transkrip')" class="neu-btn py-1.5 px-3 text-xs text-blue-600">
+                                    <i class="fa-solid fa-file-pdf"></i> Lihat
+                                   </button>`
+                                : `<span class="text-xs text-neu-muted italic">Belum ada</span>`
+                            }
+                        </td>
+                        <td class="py-3.5 px-4 text-center">
+                            <div class="inline-flex items-center gap-2">
+                                <button onclick="openArchiveModal('${r.id}')" class="neu-btn neu-btn-icon text-neu-navy" title="Edit Arsip">
+                                    <i class="fa-solid fa-pen-to-square text-xs"></i>
+                                </button>
+                                <button onclick="openDeleteModal('${r.id}')" class="neu-btn neu-btn-icon text-red-600" title="Hapus Arsip">
+                                    <i class="fa-solid fa-trash text-xs"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // ============================================================
+        // 6. DRAG & DROP + MODAL TAMBAH / EDIT ARSIP
+        // ============================================================
+        function setupDropZones() {
+            const bindZone = (zoneId, inputId) => {
+                const zone = document.getElementById(zoneId);
+                const input = document.getElementById(inputId);
+                if (!zone || !input) return;
+
+                ['dragenter', 'dragover'].forEach(ev => {
+                    zone.addEventListener(ev, e => {
+                        e.preventDefault();
+                        zone.classList.add('dragover');
+                    });
+                });
+                ['dragleave', 'drop'].forEach(ev => {
+                    zone.addEventListener(ev, e => {
+                        e.preventDefault();
+                        zone.classList.remove('dragover');
+                    });
+                });
+                zone.addEventListener('drop', e => {
+                    if (e.dataTransfer && e.dataTransfer.files.length) {
+                        input.files = e.dataTransfer.files;
+                        input.dispatchEvent(new Event('change'));
+                    }
+                });
+            };
+
+            bindZone('dropIjazah', 'fileIjazah');
+            bindZone('dropTranskrip', 'fileTranskrip');
+            bindZone('dropBulkData', 'fileBulkData');
+            bindZone('dropBulkPdf', 'fileBulkPdf');
+        }
+
+        function handleFileSelect(event, type) {
+            const file = event.target.files[0];
+            if (!file) return;
+            if (file.type !== 'application/pdf') {
+                showToast('Hanya file PDF yang diperbolehkan.', 'warning');
+                event.target.value = '';
+                return;
+            }
+            if (type === 'ijazah') {
+                tempIjazahFile = file;
+                document.getElementById('labelIjazah').textContent = file.name;
+            } else {
+                tempTranskripFile = file;
+                document.getElementById('labelTranskrip').textContent = file.name;
+            }
+        }
+
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function openArchiveModal(recordId = null) {
+            tempIjazahFile = null;
+            tempTranskripFile = null;
+            document.getElementById('archiveForm').reset();
+            document.getElementById('editRecordId').value = '';
+            document.getElementById('labelIjazah').textContent = 'Klik atau tarik file PDF';
+            document.getElementById('labelTranskrip').textContent = 'Klik atau tarik file PDF';
+
+            if (recordId) {
+                const rec = archiveRecords.find(r => r.id === recordId);
+                if (rec) {
+                    document.getElementById('archiveModalTitle').textContent = 'Edit Arsip Alumni';
+                    document.getElementById('editRecordId').value = rec.id;
+                    document.getElementById('formNisn').value = rec.nisn || '';
+                    document.getElementById('formNama').value = rec.nama || '';
+                    document.getElementById('formTempatLahir').value = rec.tempatLahir || '';
+                    document.getElementById('formTglLahir').value = rec.tglLahir || '';
+                    document.getElementById('formNoIjazah').value = rec.noIjazah || '';
+                    document.getElementById('formTahun').value = rec.tahunLulus || '';
+                    document.getElementById('formKelas').value = rec.kelas || '';
+                    if (rec.ijazahName) document.getElementById('labelIjazah').textContent = rec.ijazahName;
+                    if (rec.transkripName) document.getElementById('labelTranskrip').textContent = rec.transkripName;
+                }
+            } else {
+                document.getElementById('archiveModalTitle').textContent = 'Tambah Arsip Alumni';
+            }
+
+            const modal = document.getElementById('archiveModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeArchiveModal() {
+            const modal = document.getElementById('archiveModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function handleSaveArchive(e) {
+            e.preventDefault();
+            const id = document.getElementById('editRecordId').value;
+            const existing = id ? archiveRecords.find(r => r.id === id) : null;
+
+            const rec = {
+                id: id || `rec-${Date.now()}`,
+                nisn: document.getElementById('formNisn').value.trim(),
+                nama: document.getElementById('formNama').value.trim(),
+                tempatLahir: document.getElementById('formTempatLahir').value.trim(),
+                tglLahir: document.getElementById('formTglLahir').value.trim(),
+                noIjazah: document.getElementById('formNoIjazah').value.trim(),
+                tahunLulus: document.getElementById('formTahun').value.trim(),
+                kelas: document.getElementById('formKelas').value.trim(),
+                ijazahName: existing?.ijazahName || '',
+                ijazahUrl: existing?.ijazahUrl || '',
+                transkripName: existing?.transkripName || '',
+                transkripUrl: existing?.transkripUrl || ''
+            };
+
+            const payloadRecord = { ...rec };
+            if (tempIjazahFile) {
+                rec.ijazahName = tempIjazahFile.name;
+                rec.ijazahUrl = URL.createObjectURL(tempIjazahFile);
+                payloadRecord.ijazahName = tempIjazahFile.name;
+                if (gasUrl) payloadRecord.ijazahBase64 = await fileToBase64(tempIjazahFile);
+            }
+            if (tempTranskripFile) {
+                rec.transkripName = tempTranskripFile.name;
+                rec.transkripUrl = URL.createObjectURL(tempTranskripFile);
+                payloadRecord.transkripName = tempTranskripFile.name;
+                if (gasUrl) payloadRecord.transkripBase64 = await fileToBase64(tempTranskripFile);
+            }
+
+            if (existing) {
+                const idx = archiveRecords.findIndex(r => r.id === id);
+                archiveRecords[idx] = rec;
+            } else {
+                archiveRecords.unshift(rec);
+            }
+
+            saveLocalRecords();
+            refreshFilters();
+            renderAdminTable();
+            updateStats();
+            closeArchiveModal();
+            showToast(existing ? 'Arsip berhasil diperbarui.' : 'Arsip baru berhasil ditambahkan.', 'success');
+
+            if (gasUrl) {
+                try {
+                    await fetch(gasUrl, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'upsert', record: payloadRecord })
+                    });
+                } catch (err) {
+                    console.error('Sync upsert error:', err);
+                }
+            }
+        }
+
+        // ============================================================
+        // 7. HAPUS ARSIP (SATUAN & HASIL FILTER)
+        // ============================================================
+        function openDeleteModal(id) {
+            const rec = archiveRecords.find(r => r.id === id);
+            if (!rec) return;
+            isDeleteFilteredMode = false;
+            deleteTargetId = id;
+            document.getElementById('deleteTargetName').textContent = `${rec.nama} (${rec.nisn})`;
+            const modal = document.getElementById('deleteModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function openDeleteFilteredModal() {
+            const filtered = getFilteredRecords();
+            if (filtered.length === 0) {
+                showToast('Tidak ada data yang cocok dengan filter untuk dihapus.', 'warning');
+                return;
+            }
+            isDeleteFilteredMode = true;
+            deleteTargetId = null;
+            document.getElementById('deleteTargetName').textContent = `${filtered.length} data arsip sesuai hasil filter`;
+            const modal = document.getElementById('deleteModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeDeleteModal() {
+            const modal = document.getElementById('deleteModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function confirmDeleteRecord() {
+            if (isDeleteFilteredMode) {
+                const toDelete = getFilteredRecords();
+                const ids = new Set(toDelete.map(r => r.id));
+                archiveRecords = archiveRecords.filter(r => !ids.has(r.id));
+                saveLocalRecords();
+                if (gasUrl) {
+                    for (const id of ids) {
+                        try {
+                            await fetch(gasUrl, {
+                                method: 'POST',
+                                mode: 'no-cors',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ action: 'delete', id })
+                            });
+                        } catch (err) { console.error(err); }
+                    }
+                }
+                showToast(`${toDelete.length} data arsip berhasil dihapus.`, 'success');
+            } else if (deleteTargetId) {
+                archiveRecords = archiveRecords.filter(r => r.id !== deleteTargetId);
+                saveLocalRecords();
+                if (gasUrl) {
+                    try {
+                        await fetch(gasUrl, {
+                            method: 'POST',
+                            mode: 'no-cors',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ action: 'delete', id: deleteTargetId })
+                        });
+                    } catch (err) { console.error(err); }
+                }
+                showToast('Data arsip berhasil dihapus.', 'success');
+            }
+
+            deleteTargetId = null;
+            isDeleteFilteredMode = false;
+            closeDeleteModal();
+            refreshFilters();
+            renderAdminTable();
+            updateStats();
+        }
+
+        // ============================================================
+        // 8. PREVIEW & UNDUH PDF
+        // ============================================================
+        function openPreviewModal(id, type) {
+            const rec = archiveRecords.find(r => r.id === id);
+            if (!rec) return;
+            const isIjazah = type === 'ijazah';
+            const fileName = isIjazah ? rec.ijazahName : rec.transkripName;
+            const fileUrl = isIjazah ? rec.ijazahUrl : rec.transkripUrl;
+
+            document.getElementById('previewTitle').textContent = `${isIjazah ? 'Ijazah' : 'Transkrip Nilai'} - ${rec.nama}`;
+            document.getElementById('previewSubtitle').textContent = fileName || 'Dokumen Digital';
+
+            const frame = document.getElementById('pdfPreviewFrame');
+            if (fileUrl) {
+                frame.src = fileUrl;
+            } else {
+                const htmlDoc = `
+                    <!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><style>
+                        body { font-family: Arial, sans-serif; padding: 40px; color: #1e293b; text-align: center; }
+                        .box { border: 3px double #1e3a8a; padding: 36px; border-radius: 12px; max-width: 620px; margin: auto; }
+                        h1 { color: #1e3a8a; margin-bottom: 4px; font-size: 22px; }
+                        h2 { color: #0f766e; margin-top: 0; font-size: 15px; }
+                        .meta { text-align: left; margin: 24px auto; display: inline-block; line-height: 1.9; font-size: 14px; }
+                        .note { font-size: 11px; color: #64748b; margin-top: 28px; }
+                    </style></head><body><div class="box">
+                        <h1>SMP NEGERI 3 BLANAKAN</h1>
+                        <h2>PRATINJAU ${isIjazah ? 'IJAZAH' : 'TRANSKRIP NILAI'} DIGITAL</h2>
+                        <div class="meta">
+                            <div><strong>Nama Lengkap:</strong> ${rec.nama}</div>
+                            <div><strong>NISN:</strong> ${rec.nisn}</div>
+                            <div><strong>Tempat, Tgl Lahir:</strong> ${rec.tempatLahir || '-'}, ${formatTanggalIndo(rec.tglLahir)}</div>
+                            <div><strong>No. Seri Ijazah:</strong> ${rec.noIjazah || '-'}</div>
+                            <div><strong>Tahun Lulus / Kelas:</strong> ${rec.tahunLulus || '-'} / ${rec.kelas || '-'}</div>
+                        </div>
+                        <p class="note">File PDF asli belum diunggah ke Google Drive.</p>
+                    </div></body></html>`;
+                frame.srcdoc = htmlDoc;
+            }
+
+            const btnDl = document.getElementById('btnPreviewDownload');
+            btnDl.onclick = () => downloadDocument(rec, type);
+
+            const modal = document.getElementById('previewModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closePreviewModal() {
+            const modal = document.getElementById('previewModal');
+            const frame = document.getElementById('pdfPreviewFrame');
+            frame.src = '';
+            frame.removeAttribute('srcdoc');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function downloadDocument(rec, type) {
+            const isIjazah = type === 'ijazah';
+            const url = isIjazah ? rec.ijazahUrl : rec.transkripUrl;
+            const name = (isIjazah ? rec.ijazahName : rec.transkripName) || `${isIjazah ? 'Ijazah' : 'Transkrip'}_${rec.nisn}.pdf`;
+            if (url) {
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = name;
+                a.target = '_blank';
+                a.click();
+                showToast(`Mengunduh ${name}...`, 'success');
+            } else {
+                showToast(`Dokumen ${isIjazah ? 'Ijazah' : 'Transkrip'} asli belum diunggah.`, 'warning');
+            }
+        }
+
+        // ============================================================
+        // 9. ALUMNI DASHBOARD & CEK ARSIP PUBLIK
+        // ============================================================
+        function renderAlumniDashboard(rec) {
+            const initials = (rec.nama || 'A').split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
+            document.getElementById('alumniAvatar').textContent = initials;
+            document.getElementById('alumniNameDisplay').textContent = rec.nama;
+            document.getElementById('alumniNisnDisplay').textContent = rec.nisn;
+            document.getElementById('alumniYearDisplay').textContent = rec.tahunLulus || '-';
+            document.getElementById('alumniClassDisplay').textContent = rec.kelas || '-';
+            document.getElementById('alumniDobDisplay').textContent = `${rec.tempatLahir || '-'}, ${formatTanggalIndo(rec.tglLahir)}`;
+            document.getElementById('alumniSerialDisplay').textContent = rec.noIjazah || '-';
+
+            const hasIjazah = Boolean(rec.ijazahName || rec.ijazahUrl);
+            const hasTranskrip = Boolean(rec.transkripName || rec.transkripUrl);
+
+            document.getElementById('alumniIjazahStatus').textContent = hasIjazah ? 'Tersedia' : 'Belum Ada';
+            document.getElementById('alumniIjazahStatus').className = `text-xs font-bold px-3 py-1 rounded-full neu-inset-sm ${hasIjazah ? 'text-emerald-700' : 'text-amber-600'}`;
+            document.getElementById('alumniIjazahFilename').textContent = rec.ijazahName || 'Belum diunggah';
+
+            document.getElementById('alumniTranskripStatus').textContent = hasTranskrip ? 'Tersedia' : 'Belum Ada';
+            document.getElementById('alumniTranskripStatus').className = `text-xs font-bold px-3 py-1 rounded-full neu-inset-sm ${hasTranskrip ? 'text-emerald-700' : 'text-amber-600'}`;
+            document.getElementById('alumniTranskripFilename').textContent = rec.transkripName || 'Belum diunggah';
+
+            document.getElementById('btnAlumniPreviewIjazah').onclick = () => openPreviewModal(rec.id, 'ijazah');
+            document.getElementById('btnAlumniDownloadIjazah').onclick = () => downloadDocument(rec, 'ijazah');
+            document.getElementById('btnAlumniPreviewTranskrip').onclick = () => openPreviewModal(rec.id, 'transkrip');
+            document.getElementById('btnAlumniDownloadTranskrip').onclick = () => downloadDocument(rec, 'transkrip');
+        }
+
+        function checkPublicArchive() {
+            const q = (document.getElementById('publicSearchInput')?.value || '').trim().toLowerCase();
+            const resBox = document.getElementById('publicSearchResult');
+            if (!resBox) return;
+            resBox.classList.remove('hidden');
+
+            if (!q) {
+                resBox.innerHTML = `<p class="text-xs text-amber-700 font-semibold">Masukkan NISN atau Nama Lengkap terlebih dahulu.</p>`;
+                return;
+            }
+
+            const matches = archiveRecords.filter(r =>
+                String(r.nisn || '').toLowerCase().includes(q) ||
+                String(r.nama || '').toLowerCase().includes(q)
+            );
+
+            if (matches.length === 0) {
+                resBox.innerHTML = `<div class="neu-inset-sm p-3.5 text-xs text-neu-muted">Tidak ditemukan data arsip untuk kata kunci "<strong>${q}</strong>".</div>`;
+                return;
+            }
+
+            resBox.innerHTML = matches.map(r => `
+                <div class="neu-inset-sm p-3.5 mb-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <p class="font-bold text-sm text-neu-navy break-words whitespace-normal leading-snug">${r.nama}</p>
+                        <p class="text-xs text-neu-muted font-mono">NISN: ${r.nisn} &bull; Lulus ${r.tahunLulus || '-'}</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2 text-[11px] font-bold shrink-0">
+                        <span class="px-2.5 py-1 rounded-full ${r.ijazahName || r.ijazahUrl ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+                            Ijazah: ${r.ijazahName || r.ijazahUrl ? 'Tersedia' : 'Belum Ada'}
+                        </span>
+                        <span class="px-2.5 py-1 rounded-full ${r.transkripName || r.transkripUrl ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+                            Transkrip: ${r.transkripName || r.transkripUrl ? 'Tersedia' : 'Belum Ada'}
+                        </span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // ============================================================
+        // 10. PENGATURAN & SINKRONISASI GOOGLE DRIVE / SHEETS
+        // ============================================================
+        function openSettingsModal() {
+            if (currentRole !== 'superadmin') {
+                showToast('Akses ditolak: Hanya Super Admin yang dapat membuka Koneksi Drive/Sheet.', 'error');
+                return;
+            }
+            const modal = document.getElementById('settingsModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeSettingsModal() {
+            const modal = document.getElementById('settingsModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function updateSyncBadges() {
+            const connected = Boolean(gasUrl);
+            const dot = document.getElementById('adminSyncDot');
+            const text = document.getElementById('adminSyncText');
+            const loginBadge = document.getElementById('loginSyncBadge');
+
+            if (dot) dot.className = `w-2.5 h-2.5 rounded-full pulse-dot ${connected ? 'bg-emerald-500' : 'bg-amber-500'}`;
+            if (text) text.textContent = connected ? 'Terhubung Drive/Sheet' : 'Belum Terhubung';
+            if (loginBadge) {
+                loginBadge.innerHTML = connected
+                    ? `<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 pulse-dot"></span> Terhubung Real-Time ke Google Drive & Sheets`
+                    : `<span class="w-2.5 h-2.5 rounded-full bg-amber-500 pulse-dot"></span> Belum Terhubung ke Google Drive & Sheets`;
+            }
+        }
+
+        function saveGasSettings() {
+            const url = (document.getElementById('gasUrlInput')?.value || '').trim();
+            gasUrl = url;
+            localStorage.setItem(GAS_URL_KEY, gasUrl);
+            updateSyncBadges();
+            updateAutoSync();
+            if (gasUrl) {
+                showToast('URL disimpan! Menghubungkan ke Google Sheets...', 'info');
+                syncWithGoogleSheets(true);
+            } else {
+                showToast('Koneksi ke Google Drive & Sheets dilepas.', 'info');
+            }
+        }
+
+        function saveGasSettings() {
+            const url = (document.getElementById('gasUrlInput')?.value || '').trim();
+            gasUrl = url;
+            localStorage.setItem(GAS_URL_KEY, gasUrl);
+            updateSyncBadges();
+            updateAutoSync();
+            if (gasUrl) {
+                showToast('URL disimpan! Menghubungkan ke Google Sheets...', 'info');
+                syncWithGoogleSheets(true);
+            } else {
+                showToast('Koneksi dilepas. Kembali ke Mode Simulasi Lokal.', 'info');
+            }
+        }
+
+        function updateAutoSync() {
+            if (syncTimer) clearInterval(syncTimer);
+            const sec = parseInt(document.getElementById('autoSyncInterval')?.value || '0', 10);
+            localStorage.setItem(SYNC_INTERVAL_KEY, String(sec));
+            if (gasUrl && sec > 0) {
+                syncTimer = setInterval(() => syncWithGoogleSheets(false), sec * 1000);
+            }
+        }
+
+        async function syncWithGoogleSheets(showNotif = false) {
+            if (!gasUrl) {
+                if (showNotif) showToast('Masukkan URL Google Apps Script di menu Koneksi Drive/Sheet terlebih dahulu.', 'warning');
+                return;
+            }
+            try {
+                const res = await fetch(gasUrl);
+                const json = await res.json();
+                if (json && json.status === 'ok' && Array.isArray(json.data)) {
+                    archiveRecords = json.data;
+                    saveLocalRecords();
+                    refreshFilters();
+                    renderAdminTable();
+                    updateStats();
+                    const info = document.getElementById('lastSyncInfo');
+                    if (info) info.textContent = `Terakhir sinkron: ${new Date().toLocaleTimeString('id-ID')}`;
+                    if (showNotif) showToast(`Sinkronisasi berhasil (${archiveRecords.length} data).`, 'success');
+                }
+            } catch (err) {
+                console.error('Sync error:', err);
+                if (showNotif) showToast('Gagal terhubung ke Google Sheets. Periksa URL Web App Anda.', 'error');
+            }
+        }
+
+        function copyGasCode() {
+            const ta = document.createElement('textarea');
+            ta.value = GAS_CODE_TEMPLATE;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('Kode Code.gs berhasil disalin ke clipboard!', 'success');
+        }
+
+        // ============================================================
+        // 10B. KELOLA ADMIN (HANYA SUPER ADMINISTRATOR)
+        // ============================================================
+        function openManageAdminsModal() {
+            if (!isPrimarySuperAdmin()) {
+                showToast('Akses ditolak: Hanya Super Administrator yang dapat mengelola Akun Admin.', 'error');
+                return;
+            }
+            renderAdminUsersTable();
+            const modal = document.getElementById('manageAdminsModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeManageAdminsModal() {
+            const modal = document.getElementById('manageAdminsModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function renderAdminUsersTable() {
+            const tbody = document.getElementById('adminUsersTableBody');
+            if (!tbody) return;
+            tbody.innerHTML = adminUsers.map(a => `
+                <tr class="hover:bg-white/40 transition-colors">
+                    <td class="py-2.5 px-3">
+                        <div class="font-bold text-neu-navy break-words whitespace-normal leading-snug">${a.nama}</div>
+                        <div class="text-xs text-neu-muted font-mono">@${a.username}</div>
+                    </td>
+                    <td class="py-2.5 px-3">
+                        ${a.role === 'superadmin'
+                            ? '<span class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-bold text-[11px]">Super Admin</span>'
+                            : '<span class="px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-700 font-bold text-[11px]">Admin</span>'
+                        }
+                    </td>
+                    <td class="py-2.5 px-3 text-center">
+                        ${a.id === currentUser?.id
+                            ? '<span class="text-[11px] text-neu-muted italic">Sedang Aktif</span>'
+                            : `<button onclick="deleteAdminUser('${a.id}')" class="neu-btn neu-btn-icon text-red-600 mx-auto" title="Hapus Admin">
+                                <i class="fa-solid fa-trash text-xs"></i>
+                               </button>`
+                        }
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function handleAddAdmin(e) {
+            e.preventDefault();
+            if (!isPrimarySuperAdmin()) {
+                showToast('Akses ditolak: Hanya Super Administrator yang dapat menambahkan Admin.', 'error');
+                return;
+            }
+            const nama = document.getElementById('newAdminName').value.trim();
+            const username = document.getElementById('newAdminUsername').value.trim().toLowerCase();
+            const password = document.getElementById('newAdminPassword').value;
+            const role = document.getElementById('newAdminRole').value;
+
+            if (adminUsers.some(a => a.username.toLowerCase() === username)) {
+                showToast('Username sudah digunakan. Pilih username lain.', 'warning');
+                return;
+            }
+
+            adminUsers.push({
+                id: `adm-${Date.now()}`,
+                nama,
+                username,
+                password,
+                role
+            });
+            saveAdminUsers();
+            document.getElementById('addAdminForm').reset();
+            renderAdminUsersTable();
+            showToast(`Akun ${role === 'superadmin' ? 'Super Admin' : 'Admin'} "@${username}" berhasil ditambahkan.`, 'success');
+        }
+
+        function deleteAdminUser(id) {
+            if (!isPrimarySuperAdmin()) {
+                showToast('Akses ditolak: Hanya Super Administrator yang dapat menghapus Admin.', 'error');
+                return;
+            }
+            if (id === currentUser?.id) {
+                showToast('Anda tidak dapat menghapus akun yang sedang aktif.', 'warning');
+                return;
+            }
+            const target = adminUsers.find(a => a.id === id);
+            if (!target) return;
+            adminUsers = adminUsers.filter(a => a.id !== id);
+            saveAdminUsers();
+            renderAdminUsersTable();
+            showToast(`Akun "${target.username}" telah dihapus.`, 'success');
+        }
+
+        // ============================================================
+        // 11. UTILITIES & EXCEL (.XLSX) EXPORT
+        // ============================================================
+        function exportToExcel() {
+            if (typeof XLSX === 'undefined') {
+                showToast('Library Excel (SheetJS) gagal dimuat. Periksa koneksi internet Anda.', 'error');
+                return;
+            }
+
+            if (archiveRecords.length === 0) {
+                showToast('Tidak ada data arsip untuk diekspor.', 'warning');
+                return;
+            }
+
+            // Prepare structured rows with clear Indonesian column headers
+            const rows = archiveRecords.map(r => ({
+                'NISN': r.nisn || '',
+                'Nama Lengkap': r.nama || '',
+                'Tempat Lahir': r.tempatLahir || '',
+                'Tanggal Lahir': formatTanggalIndo(r.tglLahir),
+                'Kelas': r.kelas || '',
+                'Tahun Lulus': r.tahunLulus || '',
+                'No. Ijazah': r.noIjazah || '',
+                'Status Ijazah': r.ijazahName ? 'Tersedia' : 'Belum Ada',
+                'Status Transkrip': r.transkripName ? 'Tersedia' : 'Belum Ada',
+                'Link PDF Ijazah': r.ijazahUrl || r.ijazahName || '-',
+                'Link PDF Transkrip': r.transkripUrl || r.transkripName || '-'
+            }));
+
+            // Create worksheet & workbook
+            const worksheet = XLSX.utils.json_to_sheet(rows);
+
+            // Auto-width calculation for neat column sizing in Excel / Google Sheets
+            const headers = Object.keys(rows[0]);
+            worksheet['!cols'] = headers.map(header => {
+                const maxDataLen = rows.reduce((max, row) => {
+                    const val = String(row[header] || '');
+                    return Math.max(max, val.length);
+                }, header.length);
+                return { wch: Math.min(Math.max(maxDataLen + 4, 12), 55) };
+            });
+
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'Arsip_Alumni');
+
+            // Generate formatted filename: Data_Arsip_SIMDIZANI_SMPN3Blanakan_YYYY-MM-DD.xlsx
+            const today = new Date().toISOString().slice(0, 10);
+            const filename = `Data_Arsip_SIMDIZANI_SMPN3Blanakan_${today}.xlsx`;
+
+            XLSX.writeFile(workbook, filename);
+            showToast(`File ${filename} berhasil diunduh!`, 'success');
+        }
+
+        // ============================================================
+        // 12. UNGGAH MASAL (BULK DATA & PDF UPLOAD)
+        // ============================================================
+        // 13. EFEK NADA KLIK (WEB AUDIO API)
+        // ============================================================
+        let audioCtx = null;
+
+        function playClickSound() {
+            try {
+                if (!audioCtx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContext) return;
+                    audioCtx = new AudioContext();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+
+                osc.type = 'sine';
+                // Nada "klik/pop" lembut yang modern dan tidak mengganggu
+                osc.frequency.setValueAtTime(620, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(320, audioCtx.currentTime + 0.06);
+
+                gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.07);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.07);
+            } catch (err) {
+                // Abaikan jika browser memblokir audio otomatis
+            }
+        }
+
+        // Pasang nada otomatis pada setiap klik tombol, tab, dan menu
+        document.addEventListener('click', (e) => {
+            const target = e.target.closest('button, a, [role="tab"], select');
+            if (target && !target.disabled) {
+                playClickSound();
+            }
+        });
+
+        // Boot App
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
