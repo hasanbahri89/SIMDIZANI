@@ -1023,7 +1023,7 @@
 
         // Tempelkan URL Web App Google Apps Script di sini agar tersimpan permanen di semua perangkat
         // Contoh: 'https://script.google.com/macros/s/AKfycb.../exec'
-        const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycby4URdT-Wu73CHMuNjMwEOslxnvvQlIXL_MN_F6JcDKm9gb1ofzqqXucrWOE9v_6UrT/exec';
+        const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbwqOiRiHAFAOpRljNj4fVGuXOMvWdHnyovKcyQ1fEhxQ007LjWxO7-gA938bbg8vt4x/exec';
 
         const STORAGE_KEY = 'simdizani_records_v1';
         const ADMINS_STORAGE_KEY = 'simdizani_admins_v1';
@@ -1120,16 +1120,23 @@ function doPost(e) {
       const blob = Utilities.newBlob(Utilities.base64Decode(rec.fotoBase64), mime, rec.fotoName || (rec.nisn + '.jpg'));
       const file = fotoFolder.createFile(blob);
       file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-      rec.fotoUrl = 'https://drive.google.com/uc?export=view&id=' + file.getId();
+      rec.fotoUrl = 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w400';
     }
     const rows = sheet.getDataRange().getValues();
     let rowIndex = -1;
     const targetId = String(rec.id || '').trim();
     const targetNisn = String(rec.nisn || '').trim();
+    const targetNisnNorm = targetNisn.replace(/^0+/, '');
+    const targetTgl = rec.tglLahir ? String(rec.tglLahir).trim() : '';
     for (let i = 1; i < rows.length; i++) {
       const rId = String(rows[i][0] || '').trim();
       const rNisn = String(rows[i][1] || '').trim();
-      if ((targetId && rId === targetId) || (targetNisn && rNisn === targetNisn)) { rowIndex = i + 1; break; }
+      const rNisnNorm = rNisn.replace(/^0+/, '');
+      const rTgl = rows[i][4] instanceof Date ? Utilities.formatDate(rows[i][4], 'Asia/Jakarta', 'yyyy-MM-dd') : String(rows[i][4] || '').trim();
+      if ((targetId && rId === targetId) || (targetNisn && (rNisn === targetNisn || (targetNisnNorm && rNisnNorm === targetNisnNorm))) || (targetTgl && targetNisnNorm && rTgl === targetTgl && rNisnNorm === targetNisnNorm)) {
+        rowIndex = i + 1;
+        break;
+      }
     }
     const values = [rec.id, rec.nisn, rec.nama, rec.tempatLahir || '', rec.tglLahir, rec.noIjazah, rec.tahunLulus, rec.kelas, rec.ijazahName || '', rec.ijazahUrl || '', rec.transkripName || '', rec.transkripUrl || '', rec.fotoName || '', rec.fotoUrl || ''];
     if (rowIndex > 0) sheet.getRange(rowIndex, 1, 1, values.length).setValues([values]);
@@ -2102,12 +2109,23 @@ function doPost(e) {
         // ============================================================
         // 9. ALUMNI DASHBOARD & CEK ARSIP PUBLIK
         // ============================================================
+        function normalizeDriveImageUrl(url) {
+            if (!url) return '';
+            const s = String(url).trim();
+            const matchId = s.match(/[?&]id=([a-zA-Z0-9_-]+)/) || s.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+            if (matchId && s.includes('drive.google.com')) {
+                return `https://drive.google.com/thumbnail?id=${matchId[1]}&sz=w400`;
+            }
+            return s;
+        }
+
         function renderAlumniDashboard(rec) {
             const initials = (rec.nama || 'A').split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
             const avatarEl = document.getElementById('alumniAvatar');
             if (avatarEl) {
-                if (rec.fotoUrl) {
-                    avatarEl.innerHTML = `<img src="${rec.fotoUrl}" alt="Pasfoto ${rec.nama}" class="w-full h-full object-cover rounded-2xl" onerror="this.parentElement.textContent='${initials}'">`;
+                const fotoSrc = normalizeDriveImageUrl(rec.fotoUrl);
+                if (fotoSrc) {
+                    avatarEl.innerHTML = `<img src="${fotoSrc}" alt="Pasfoto ${rec.nama}" class="w-full h-full object-cover rounded-2xl" onerror="this.parentElement.textContent='${initials}'">`;
                     avatarEl.classList.add('p-0.5', 'overflow-hidden');
                 } else {
                     avatarEl.textContent = initials;
