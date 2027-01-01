@@ -2316,33 +2316,72 @@ function doPost(e) {
 
         async function processBulkDataImport() {
             if (bulkDataRows.length === 0) return;
+            const btn = document.getElementById('btnProcessBulkData');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
+            }
+
             let added = 0;
             let updated = 0;
+            const syncedRecords = [];
 
             for (const row of bulkDataRows) {
                 const idx = archiveRecords.findIndex(r => String(r.nisn) === String(row.nisn));
+                let targetRec;
                 if (idx >= 0) {
                     archiveRecords[idx] = { ...archiveRecords[idx], ...row };
+                    targetRec = archiveRecords[idx];
                     updated++;
                 } else {
-                    archiveRecords.unshift({
+                    targetRec = {
                         id: `rec-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
                         ...row,
                         ijazahName: '',
                         ijazahUrl: '',
                         transkripName: '',
                         transkripUrl: ''
-                    });
+                    };
+                    archiveRecords.unshift(targetRec);
                     added++;
                 }
+                syncedRecords.push(targetRec);
             }
 
             saveLocalRecords();
             refreshFilters();
             renderAdminTable();
             updateStats();
+
+            if (gasUrl) {
+                let failCount = 0;
+                for (const rec of syncedRecords) {
+                    try {
+                        await fetch(gasUrl, {
+                            method: 'POST',
+                            mode: 'no-cors',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ action: 'upsert', record: rec })
+                        });
+                    } catch (err) {
+                        failCount++;
+                        console.error('Bulk data sync error:', err);
+                    }
+                }
+                if (failCount === 0) {
+                    showToast(`Import selesai: ${added} data baru, ${updated} diperbarui (tersimpan di aplikasi & Google Sheets).`, 'success');
+                } else {
+                    showToast(`Tersimpan di aplikasi (${added} baru, ${updated} diperbarui), namun ${failCount} data gagal dikirim ke Spreadsheet.`, 'warning');
+                }
+            } else {
+                showToast(`Import selesai: ${added} data baru, ${updated} diperbarui (tersimpan di aplikasi).`, 'success');
+            }
+
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-check-double"></i> Import Data';
+            }
             closeBulkUploadModal();
-            showToast(`Import selesai: ${added} data baru, ${updated} diperbarui.`, 'success');
         }
 
         function handleBulkPdfSelect(event) {
