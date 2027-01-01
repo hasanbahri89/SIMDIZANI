@@ -1790,7 +1790,7 @@ function doPost(e) {
             showToast(existing ? 'Arsip berhasil diperbarui.' : 'Arsip baru berhasil ditambahkan.', 'success');
 
             if (gasUrl) {
-                showLoading('Menyimpan ke Server...', 'Mengirim data arsip dan dokumen ke Server.');
+                showLoading('Proses Penyimpanan Data...', 'Mengirim data arsip dan dokumen ke Server.');
                 try {
                     const res = await fetch(gasUrl, {
                         method: 'POST',
@@ -1874,7 +1874,7 @@ function doPost(e) {
                 updateStats();
 
                 if (gasUrl) {
-                    showLoading('Menghapus dari Server...', `Menghapus ${toDelete.length} data arsip dari Server.`);
+                    showLoading('Proses Penghapusan Data...', `Menghapus ${toDelete.length} data arsip dari Server.`);
                     try {
                         const BATCH_SIZE = 10;
                         for (let i = 0; i < toDelete.length; i += BATCH_SIZE) {
@@ -2654,7 +2654,7 @@ function doPost(e) {
                         const chunk = syncedRecords.slice(i, i + CHUNK_SIZE);
                         const chunkNum = Math.floor(i / CHUNK_SIZE) + 1;
                         showLoading(
-                            'Mengunggah ke Server...',
+                            'Proses Pengunggahan Data...',
                             `Mengirim paket ${chunkNum} dari ${totalChunks} (${Math.min(i + CHUNK_SIZE, syncedRecords.length)}/${syncedRecords.length} data)...`
                         );
                         await fetch(gasUrl, {
