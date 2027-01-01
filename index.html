@@ -1668,44 +1668,65 @@ function doPost(e) {
         async function confirmDeleteRecord() {
             if (isDeleteFilteredMode) {
                 const toDelete = getFilteredRecords();
-                const ids = new Set(toDelete.map(r => r.id));
+                const idList = toDelete.map(r => r.id);
+                const ids = new Set(idList);
+
+                // Perbarui data lokal & tutup modal lebih dulu agar respons terasa instan
                 archiveRecords = archiveRecords.filter(r => !ids.has(r.id));
                 saveLocalRecords();
+                deleteTargetId = null;
+                isDeleteFilteredMode = false;
+                closeDeleteModal();
+                refreshFilters();
+                renderAdminTable();
+                updateStats();
+
                 if (gasUrl) {
-                    for (const id of ids) {
-                        try {
-                            await fetch(gasUrl, {
-                                method: 'POST',
-                                mode: 'no-cors',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ action: 'delete', id })
-                            });
-                        } catch (err) { console.error(err); }
+                    const BATCH_SIZE = 10;
+                    for (let i = 0; i < idList.length; i += BATCH_SIZE) {
+                        const batch = idList.slice(i, i + BATCH_SIZE);
+                        await Promise.all(batch.map(async (id) => {
+                            try {
+                                await fetch(gasUrl, {
+                                    method: 'POST',
+                                    mode: 'no-cors',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ action: 'delete', id })
+                                });
+                            } catch (err) {
+                                console.error('Batch delete sync error:', err);
+                            }
+                        }));
                     }
                 }
                 showToast(`${toDelete.length} data arsip berhasil dihapus.`, 'success');
+                return;
             } else if (deleteTargetId) {
-                archiveRecords = archiveRecords.filter(r => r.id !== deleteTargetId);
+                const idToDelete = deleteTargetId;
+                archiveRecords = archiveRecords.filter(r => r.id !== idToDelete);
                 saveLocalRecords();
-                if (gasUrl) {
-                    try {
-                        await fetch(gasUrl, {
-                            method: 'POST',
-                            mode: 'no-cors',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ action: 'delete', id: deleteTargetId })
-                        });
-                    } catch (err) { console.error(err); }
-                }
+                deleteTargetId = null;
+                isDeleteFilteredMode = false;
+                closeDeleteModal();
+                refreshFilters();
+                renderAdminTable();
+                updateStats();
                 showToast('Data arsip berhasil dihapus.', 'success');
+
+                if (gasUrl) {
+                    fetch(gasUrl, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'delete', id: idToDelete })
+                    }).catch(err => console.error('Delete sync error:', err));
+                }
+                return;
             }
 
             deleteTargetId = null;
             isDeleteFilteredMode = false;
             closeDeleteModal();
-            refreshFilters();
-            renderAdminTable();
-            updateStats();
         }
 
         // ============================================================
