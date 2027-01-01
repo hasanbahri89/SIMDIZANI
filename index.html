@@ -243,7 +243,7 @@
             </div>
             <h3 id="loadingModalTitle" class="text-lg font-extrabold text-neu-navy mb-1">Memproses Data...</h3>
             <p id="loadingModalSubtitle" class="text-xs text-neu-muted leading-relaxed">
-                Menghubungkan aplikasi dengan Google Sheets. Mohon tunggu sebentar.
+                Menghubungkan aplikasi dengan Database. Mohon tunggu sebentar.
             </p>
         </div>
     </div>
@@ -1249,7 +1249,7 @@ function doPost(e) {
         // ============================================================
         // 3. TOAST NOTIFICATION SYSTEM
         // ============================================================
-        function showLoading(title = 'Memproses Data...', subtitle = 'Menghubungkan aplikasi dengan Google Sheets. Mohon tunggu sebentar.') {
+        function showLoading(title = 'Memproses Data...', subtitle = 'Menghubungkan aplikasi dengan Database. Mohon tunggu sebentar.') {
             const modal = document.getElementById('globalLoadingModal');
             const titleEl = document.getElementById('loadingModalTitle');
             const subEl = document.getElementById('loadingModalSubtitle');
@@ -1899,7 +1899,7 @@ function doPost(e) {
                 showToast('Data arsip berhasil dihapus dari aplikasi & Spreadsheet.', 'success');
 
                 if (gasUrl) {
-                    showLoading('Menghapus dari Spreadsheet...', 'Menghapus data arsip dari Google Sheets.');
+                    showLoading('Menghapus dari Database...', 'Menghapus data arsip dari Database.');
                     try {
                         await fetch(gasUrl, {
                             method: 'POST',
@@ -2104,7 +2104,7 @@ function doPost(e) {
             updateSyncBadges();
             updateAutoSync();
             if (gasUrl) {
-                showToast('URL disimpan! Menghubungkan ke Google Sheets...', 'info');
+                showToast('URL disimpan! Menghubungkan ke Database...', 'info');
                 syncWithGoogleSheets(true);
             } else {
                 showToast('Koneksi ke Google Drive & Sheets dilepas.', 'info');
@@ -2118,7 +2118,7 @@ function doPost(e) {
             updateSyncBadges();
             updateAutoSync();
             if (gasUrl) {
-                showToast('URL disimpan! Menghubungkan ke Google Sheets...', 'info');
+                showToast('URL disimpan! Menghubungkan ke Database...', 'info');
                 syncWithGoogleSheets(true);
             } else {
                 showToast('Koneksi dilepas. Kembali ke Mode Simulasi Lokal.', 'info');
@@ -2140,7 +2140,7 @@ function doPost(e) {
                 return;
             }
             if (showNotif) {
-                showLoading('Menyinkronkan Data...', 'Mengambil data terbaru dari Google Sheets.');
+                showLoading('Menyinkronkan Data...', 'Mengambil data terbaru dari Database.');
             }
             try {
                 const res = await fetch(gasUrl, {
@@ -2163,7 +2163,7 @@ function doPost(e) {
                 }
             } catch (err) {
                 if (showNotif) {
-                    showToast('Gagal terhubung ke Google Sheets. Pastikan akses Web App di-deploy untuk "Siapa saja" (Anyone) dan periksa koneksi internet Anda.', 'error');
+                    showToast('Gagal terhubung ke Database. Pastikan akses Web App di-deploy untuk "Siapa saja" (Anyone) dan periksa koneksi internet Anda.', 'error');
                 } else {
                     const info = document.getElementById('lastSyncInfo');
                     if (info) info.textContent = 'Terakhir sinkron: Gagal terhubung (mode offline/CORS)';
@@ -2646,7 +2646,7 @@ function doPost(e) {
                             await new Promise(resolve => setTimeout(resolve, 400));
                         }
                     }
-                    showToast(`Import selesai: ${added} data baru, ${updated} diperbarui (tersimpan di aplikasi & Google Sheets).`, 'success');
+                    showToast(`Import selesai: ${added} data baru, ${updated} diperbarui (tersimpan di aplikasi & Database).`, 'success');
                 } catch (err) {
                     console.error('Bulk batch sync error:', err);
                     showToast(`Tersimpan di aplikasi (${added} baru, ${updated} diperbarui), namun gagal mengirim ke Spreadsheet.`, 'warning');
