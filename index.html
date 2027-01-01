@@ -484,8 +484,9 @@
                     <table class="w-full text-left border-collapse min-w-[820px]">
                         <thead>
                             <tr class="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider border-b border-slate-300/60">
-                                <th class="py-3 px-4">Alumni</th>
+                                <th class="py-3 px-4">Nama</th>
                                 <th class="py-3 px-4">NISN / Kelas</th>
+                                <th class="py-3 px-4">No. Seri Ijazah</th>
                                 <th class="py-3 px-4">TTL</th>
                                 <th class="py-3 px-4 text-center">Tahun Lulus</th>
                                 <th class="py-3 px-4 text-center">Berkas Digital</th>
@@ -580,6 +581,10 @@
                         <div class="neu-inset-sm p-2.5">
                             <p class="text-[10px] font-bold text-slate-400 uppercase">Tahun Lulus</p>
                             <p id="alumni-portal-tahun" class="text-xs font-bold text-[#3b5bdb] mt-0.5">-</p>
+                        </div>
+                        <div class="neu-inset-sm p-2.5 col-span-2 sm:col-span-4">
+                            <p class="text-[10px] font-bold text-slate-400 uppercase">No. Seri Ijazah</p>
+                            <p id="alumni-portal-noijazah" class="text-xs font-bold text-slate-700 font-mono mt-0.5">-</p>
                         </div>
                     </div>
                 </div>
@@ -729,7 +734,7 @@
                 <div class="neu-inset-sm p-4 text-xs text-slate-600 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                         <p class="font-bold text-slate-700">1. Unduh Template Excel</p>
-                        <p class="text-[11px] text-slate-500 mt-0.5">Kolom wajib: <span class="font-mono">nama, nisn, tempatLahir, tglLahir, tahunLulus, kelas</span></p>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Kolom: <span class="font-mono">nama, nisn, noIjazah, tempatLahir, tglLahir, tahunLulus, kelas</span></p>
                     </div>
                     <button type="button" onclick="downloadExcelTemplate()" class="neu-btn px-4 py-2 text-xs font-bold text-emerald-700 flex items-center justify-center gap-1.5 shrink-0">
                         <i class="fa-solid fa-download"></i> Template .xlsx
@@ -1017,6 +1022,10 @@
                         <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1 ml-1">Tahun Lulus *</label>
                         <input type="number" id="input-tahun" required min="2000" max="2100" value="2026" class="neu-input w-full py-2.5 px-3.5 text-xs sm:text-sm font-semibold">
                     </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1 ml-1">No. Seri Ijazah</label>
+                        <input type="text" id="input-no-ijazah" placeholder="Contoh: DN-02/D-SMP/13/0012345" class="neu-input w-full py-2.5 px-3.5 text-xs sm:text-sm font-semibold font-mono">
+                    </div>
                 </div>
 
                 <!-- Unggah Berkas Digital -->
@@ -1149,7 +1158,7 @@ function doPost(e) {
   const fotoUrl = saveFile(payload.fotoBase64, 'FOTO_' + payload.nisn + '.jpg', 'Folder Pasfoto', 'image/jpeg');
 
   sheet.appendRow([
-    payload.id, payload.nama, payload.nisn, payload.tempatLahir,
+    payload.id, payload.nama, payload.nisn, payload.noIjazah || '', payload.tempatLahir,
     payload.tglLahir, payload.tahunLulus, payload.kelas,
     ijazahUrl, transkripUrl, fotoUrl, new Date()
   ]);
@@ -1397,6 +1406,7 @@ function doPost(e) {
             setText('alumni-portal-kelas', alumni.kelas);
             setText('alumni-portal-ttl', `${alumni.tempatLahir || '-'}, ${formatDateID(alumni.tglLahir)}`);
             setText('alumni-portal-tahun', alumni.tahunLulus);
+            setText('alumni-portal-noijazah', alumni.noIjazah || '-');
             setText('alumni-portal-ijazah-name', alumni.ijazahName || `IJAZAH_${alumni.nisn}.pdf`);
             setText('alumni-portal-transkrip-name', alumni.transkripName || `TRANSKRIP_${alumni.nisn}.pdf`);
             setText('alumni-portal-foto-name', alumni.fotoName || `FOTO_${alumni.nisn}.jpg`);
@@ -1512,7 +1522,7 @@ function doPost(e) {
             const rowLimitVal = document.getElementById('filter-rows')?.value || '25';
 
             const filtered = alumniList.filter(a => {
-                const matchQ = a.nama.toLowerCase().includes(q) || a.nisn.includes(q) || (a.kelas || '').toLowerCase().includes(q);
+                const matchQ = a.nama.toLowerCase().includes(q) || a.nisn.includes(q) || (a.kelas || '').toLowerCase().includes(q) || (a.noIjazah || '').toLowerCase().includes(q);
                 const matchYr = !yr || String(a.tahunLulus) === yr;
                 return matchQ && matchYr;
             });
@@ -1542,7 +1552,7 @@ function doPost(e) {
             }
 
             if (displayed.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-slate-500 font-medium">Tidak ada data alumni yang sesuai.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-500 font-medium">Tidak ada data alumni yang sesuai.</td></tr>`;
                 return;
             }
 
@@ -1562,6 +1572,9 @@ function doPost(e) {
                         <td class="py-3.5 px-4">
                             <p class="font-bold text-slate-700 font-mono text-xs">${a.nisn}</p>
                             <p class="text-[11px] text-slate-500">Kelas ${a.kelas}</p>
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <p class="font-mono text-xs font-semibold text-slate-700">${a.noIjazah || '-'}</p>
                         </td>
                         <td class="py-3.5 px-4 text-xs text-slate-600 font-medium">
                             ${a.tempatLahir},<br>${formatDateID(a.tglLahir)}
@@ -1672,6 +1685,7 @@ function doPost(e) {
             const tempatLahir = (document.getElementById('input-tempat')?.value || '').trim();
             const tglLahir = (document.getElementById('input-tgl')?.value || '').trim();
             const tahunLulus = (document.getElementById('input-tahun')?.value || '').trim();
+            const noIjazah = (document.getElementById('input-no-ijazah')?.value || '').trim();
 
             if (!nama || !nisn || !kelas || !tempatLahir || !tglLahir || !tahunLulus) {
                 showToast('Mohon lengkapi seluruh kolom wajib!', 'error');
@@ -1692,6 +1706,7 @@ function doPost(e) {
                     ...existing,
                     nama,
                     nisn,
+                    noIjazah,
                     kelas,
                     tempatLahir,
                     tglLahir,
@@ -1714,6 +1729,7 @@ function doPost(e) {
                     id: 'ALM-' + String(Math.floor(100 + Math.random() * 900)),
                     nama,
                     nisn,
+                    noIjazah,
                     tempatLahir,
                     tglLahir,
                     tahunLulus,
@@ -1742,6 +1758,7 @@ function doPost(e) {
             document.getElementById('modal-form-title').textContent = 'Edit Data Alumni';
             document.getElementById('input-nama').value = target.nama || '';
             document.getElementById('input-nisn').value = target.nisn || '';
+            document.getElementById('input-no-ijazah').value = target.noIjazah || '';
             document.getElementById('input-kelas').value = target.kelas || '';
             document.getElementById('input-tempat').value = target.tempatLahir || '';
             document.getElementById('input-tgl').value = target.tglLahir || '';
@@ -2225,8 +2242,8 @@ function doPost(e) {
                 return;
             }
             const sampleData = [
-                { nama: 'Budi Santoso', nisn: '0091112223', tempatLahir: 'Subang', tglLahir: '2009-04-12', tahunLulus: '2026', kelas: 'IX-A' },
-                { nama: 'Ani Wijaya', nisn: '0094445556', tempatLahir: 'Subang', tglLahir: '2009-09-20', tahunLulus: '2026', kelas: 'IX-B' }
+                { nama: 'Budi Santoso', nisn: '0091112223', noIjazah: 'DN-02/D-SMP/13/0012345', tempatLahir: 'Subang', tglLahir: '2009-04-12', tahunLulus: '2026', kelas: 'IX-A' },
+                { nama: 'Ani Wijaya', nisn: '0094445556', noIjazah: 'DN-02/D-SMP/13/0012346', tempatLahir: 'Subang', tglLahir: '2009-09-20', tahunLulus: '2026', kelas: 'IX-B' }
             ];
             const ws = XLSX.utils.json_to_sheet(sampleData);
             const wb = XLSX.utils.book_new();
@@ -2258,6 +2275,7 @@ function doPost(e) {
                     rows.forEach(row => {
                         const nama = String(row.nama || row.Nama || '').trim();
                         const nisn = String(row.nisn || row.NISN || '').trim();
+                        const noIjazah = String(row.noIjazah || row.NoIjazah || row['No Seri Ijazah'] || '').trim();
                         if (!nama || !nisn) return;
                         if (alumniList.some(a => a.nisn === nisn)) return;
 
@@ -2265,6 +2283,7 @@ function doPost(e) {
                             id: 'ALM-' + String(Math.floor(100 + Math.random() * 900)),
                             nama,
                             nisn,
+                            noIjazah,
                             tempatLahir: String(row.tempatLahir || row.TempatLahir || 'Subang').trim(),
                             tglLahir: String(row.tglLahir || row.TglLahir || '2009-01-01').trim(),
                             tahunLulus: String(row.tahunLulus || row.TahunLulus || '2026').trim(),
