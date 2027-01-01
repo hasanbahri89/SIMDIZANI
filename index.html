@@ -1785,7 +1785,7 @@ function doPost(e) {
             showToast(existing ? 'Arsip berhasil diperbarui.' : 'Arsip baru berhasil ditambahkan.', 'success');
 
             if (gasUrl) {
-                showLoading('Proses Penyimpanan Data...', 'Mengirim data arsip dan dokumen ke Google Sheets & Drive.');
+                showLoading('Proses Penyimpanan Data...', 'Mengirim data arsip dan dokumen ke Database.');
                 try {
                     await fetch(gasUrl, {
                         method: 'POST',
@@ -1853,7 +1853,7 @@ function doPost(e) {
                 updateStats();
 
                 if (gasUrl) {
-                    showLoading('Proses Penghapusan Data...', `Menghapus ${toDelete.length} data arsip dari Google Sheets.`);
+                    showLoading('Proses Penghapusan Data...', `Menghapus ${toDelete.length} data arsip dari Database.`);
                     try {
                         const BATCH_SIZE = 10;
                         for (let i = 0; i < toDelete.length; i += BATCH_SIZE) {
@@ -2622,7 +2622,7 @@ function doPost(e) {
             updateStats();
 
             if (gasUrl) {
-                showLoading('Mengunggah ke Spreadsheet...', `Menyinkronkan ${syncedRecords.length} data arsip ke Google Sheets.`);
+                showLoading('Proses Mengunggah Data...', `Menyinkronkan ${syncedRecords.length} data arsip ke Database.`);
                 if (btn) {
                     btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Menyinkronkan ${syncedRecords.length} data...`;
                 }
