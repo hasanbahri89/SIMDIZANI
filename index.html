@@ -1078,10 +1078,10 @@
         // =========================================================
         const DEFAULT_GAS_CONFIG = {
             url: 'https://script.google.com/macros/s/AKfycbyGAPH11XIx75z_5xYf842isixM1fIXRd-YYkWmWCsIQdC9kYeEafaFHTYNnl_iE84AOg/exec',             // Contoh: 'https://script.google.com/macros/s/AKfycb.../exec'
-            sheetId: '1qfks3_M4-m7Mr08DyOE0M2UAhXOIztAQ9HHs5_M6-n8',         // Contoh: '1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms'
-            folderIjazah: '1fTyqbQiOpNRc2q1s0TWCNygCEU3VQbSd',    // Contoh: '1AbCDefGhIjKlMnOpQrStUvWxYz'
-            folderTranskrip: '1evJEozSQAs9cYtKTiiVBRvPn4p1FIb4m', // Contoh: '1AbCDefGhIjKlMnOpQrStUvWxYz'
-            folderFoto: '1sXO9VD2dPK5ia5uCb9JH6KOHEKmg2wY9'       // Contoh: '1AbCDefGhIjKlMnOpQrStUvWxYz'
+            sheetId: 'https://docs.google.com/spreadsheets/d/1qfks3_M4-m7Mr08DyOE0M2UAhXOIztAQ9HHs5_M6-n8/edit?usp=sharing',         // Contoh: '1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms'
+            folderIjazah: 'https://drive.google.com/drive/folders/1fTyqbQiOpNRc2q1s0TWCNygCEU3VQbSd?usp=sharing',    // Contoh: '1AbCDefGhIjKlMnOpQrStUvWxYz'
+            folderTranskrip: 'https://drive.google.com/drive/folders/1evJEozSQAs9cYtKTiiVBRvPn4p1FIb4m?usp=sharing', // Contoh: '1AbCDefGhIjKlMnOpQrStUvWxYz'
+            folderFoto: 'https://drive.google.com/drive/folders/1sXO9VD2dPK5ia5uCb9JH6KOHEKmg2wY9?usp=sharing'       // Contoh: '1AbCDefGhIjKlMnOpQrStUvWxYz'
         };
 
         // Kode Google Apps Script (Code.gs) siap pakai
@@ -1222,16 +1222,32 @@ function doPost(e) {
             updateYearFilterOptions();
             renderAdminTable();
             updateStats();
+            startRealtimeSync();
         });
 
         /* =========================================================
-           FUNGSI LOGO SEKOLAH (URL DINAMIS & FALLBACK SVG)
+           SINKRONISASI OTOMATIS REAL-TIME (G-DRIVE & SPREADSHEET)
            ========================================================= */
+        let realtimeSyncInterval = null;
+        let isSyncing = false;
+
+        function startRealtimeSync() {
+            if (realtimeSyncInterval) clearInterval(realtimeSyncInterval);
+            // Tarik data awal otomatis jika URL GAS sudah dikonfigurasi
+            if (gasConfig && gasConfig.url) {
+                syncNow(true);
+            }
+            // Sinkronisasi otomatis setiap 15 detik
+            realtimeSyncInterval = setInterval(() => {
+                if (gasConfig && gasConfig.url && !isSyncing) {
+                    syncNow(true);
+                }
+            }, 15000);
+        }
+
         function getActiveSchoolLogoUrl() {
             const savedLogo = localStorage.getItem('simdizani_school_logo');
-            if (savedLogo !== null && savedLogo.trim() !== '') {
-                return savedLogo.trim();
-            }
+            if (savedLogo && savedLogo.trim()) return savedLogo.trim();
             return (SCHOOL_LOGO_URL || '').trim();
         }
 
@@ -1730,10 +1746,12 @@ function doPost(e) {
             currentPage = 1;
             saveLocal();
             closeDeleteAllModal();
-            showToast('Seluruh data alumni berhasil dihapus.', 'success');
+            showToast('Seluruh data alumni telah dihapus.', 'info');
         }
 
-        async function syncNow() {
+        async function syncNow(isAuto = false) {
+            if (isSyncing) return;
+            isSyncing = true;
             const icon = document.getElementById('sync-icon');
             if (icon) icon.classList.add('fa-spin');
 
@@ -1743,34 +1761,56 @@ function doPost(e) {
                     const json = await res.json();
                     let updatedInfo = [];
                     if (json && json.status === 'ok') {
-                        if (Array.isArray(json.data) && json.data.length > 0) {
-                            alumniList = json.data;
-                            updatedInfo.push(`${json.data.length} alumni`);
+                        if (Array.isArray(json.data)) {
+                            // Samakan data alumni dari Spreadsheet ke aplikasi (pertahankan data file lokal jika ada)
+                            const mergedAlumni = json.data.map(remote => {
+                                const local = alumniList.find(l => l.nisn === String(remote.nisn || ''));
+                                return {
+                                    ...remote,
+                                    nisn: String(remote.nisn || ''),
+                                    tahunLulus: String(remote.tahunLulus || ''),
+                                    ijazahData: local ? local.ijazahData : null,
+                                    transkripData: local ? local.transkripData : null,
+                                    fotoData: local ? local.fotoData : null
+                                };
+                            });
+                            if (JSON.stringify(mergedAlumni.map(a => ({ id: a.id, nama: a.nama, nisn: a.nisn, noIjazah: a.noIjazah, kelas: a.kelas, tahunLulus: a.tahunLulus }))) !==
+                                JSON.stringify(alumniList.map(a => ({ id: a.id, nama: a.nama, nisn: a.nisn, noIjazah: a.noIjazah, kelas: a.kelas, tahunLulus: a.tahunLulus })))) {
+                                alumniList = mergedAlumni;
+                                updatedInfo.push(`${json.data.length} alumni`);
+                            }
                         }
                         if (Array.isArray(json.admins) && json.admins.length > 0) {
-                            adminList = json.admins;
-                            localStorage.setItem('simdizani_admins', JSON.stringify(adminList));
-                            renderAdminList();
-                            updatedInfo.push(`${json.admins.length} admin`);
+                            if (JSON.stringify(json.admins) !== JSON.stringify(adminList)) {
+                                adminList = json.admins;
+                                localStorage.setItem('simdizani_admins', JSON.stringify(adminList));
+                                renderAdminList();
+                                updatedInfo.push(`${json.admins.length} admin`);
+                            }
                         }
                         saveLocal(true);
-                        if (updatedInfo.length > 0) {
-                            showToast(`Sinkronisasi berhasil! Data terbaru diambil (${updatedInfo.join(', ')}).`, 'success');
-                        } else {
-                            showToast('Terhubung ke GAS, tetapi belum ada data baru di Spreadsheet.', 'info');
+                        if (!isAuto) {
+                            if (updatedInfo.length > 0) {
+                                showToast(`Sinkronisasi berhasil! Data terbaru diambil (${updatedInfo.join(', ')}).`, 'success');
+                            } else {
+                                showToast('Data aplikasi, Spreadsheet & Google Drive sudah sama.', 'success');
+                            }
                         }
-                    } else {
+                    } else if (!isAuto) {
                         saveLocal(true);
                         showToast('Terhubung ke GAS, tetapi format respons tidak sesuai.', 'info');
                     }
-                } else {
+                } else if (!isAuto) {
                     saveLocal(true);
                     showToast('Sinkronisasi penyimpanan lokal selesai.', 'info');
                 }
             } catch (err) {
-                saveLocal(true);
-                showToast('Gagal menghubungi server GAS. Menggunakan data lokal.', 'error');
+                if (!isAuto) {
+                    saveLocal(true);
+                    showToast('Gagal menghubungi server GAS. Menggunakan data lokal.', 'error');
+                }
             } finally {
+                isSyncing = false;
                 setTimeout(() => {
                     if (icon) icon.classList.remove('fa-spin');
                 }, 400);
@@ -1854,6 +1894,7 @@ function doPost(e) {
             gasConfig = { url, sheetId, folderIjazah, folderTranskrip, folderFoto };
             localStorage.setItem('simdizani_gas_cfg', JSON.stringify(gasConfig));
             updateSyncBadge();
+            startRealtimeSync();
             closeSettingsModal();
             showToast('Konfigurasi API / Google Drive & Logo berhasil disimpan!', 'success');
         }
