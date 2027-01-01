@@ -445,11 +445,20 @@
 
         <!-- Responsive Data Table Card -->
         <section class="neu-card p-4 sm:p-6 overflow-hidden">
-            <div class="flex items-center justify-between mb-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                 <h2 class="text-lg font-bold text-neu-navy flex items-center gap-2">
                     <i class="fa-solid fa-database"></i> Daftar Arsip Digital Alumni
                 </h2>
-                <span id="lastSyncInfo" class="text-xs text-neu-muted font-medium">Terakhir sinkron: -</span>
+                <div class="flex flex-wrap items-center gap-3">
+                    <div class="neu-inset p-1 rounded-xl inline-flex items-center gap-1" role="group" aria-label="Tampilan Jumlah Baris">
+                        <span class="text-[11px] font-bold text-neu-muted px-2 hidden sm:inline">Baris:</span>
+                        <button type="button" id="btnLimit25" onclick="setRowLimit(25)" class="px-2.5 py-1 rounded-lg text-xs font-bold transition-all neu-tab-active">25</button>
+                        <button type="button" id="btnLimit50" onclick="setRowLimit(50)" class="px-2.5 py-1 rounded-lg text-xs font-bold transition-all text-neu-muted hover:text-neu-navy">50</button>
+                        <button type="button" id="btnLimit100" onclick="setRowLimit(100)" class="px-2.5 py-1 rounded-lg text-xs font-bold transition-all text-neu-muted hover:text-neu-navy">100</button>
+                        <button type="button" id="btnLimitAll" onclick="setRowLimit('all')" class="px-2.5 py-1 rounded-lg text-xs font-bold transition-all text-neu-muted hover:text-neu-navy">Semua</button>
+                    </div>
+                    <span id="lastSyncInfo" class="text-xs text-neu-muted font-medium">Terakhir sinkron: -</span>
+                </div>
             </div>
 
             <div class="overflow-x-auto rounded-xl neu-inset p-1">
@@ -476,6 +485,8 @@
                 <p class="font-semibold">Tidak ada data arsip yang ditemukan.</p>
                 <p class="text-xs mt-1">Ubah kata kunci pencarian atau klik "Tambah Arsip" untuk menambahkan data baru.</p>
             </div>
+
+            <div id="rowCountInfo" class="text-xs text-neu-muted font-medium mt-3 text-right"></div>
         </section>
 
         <footer class="text-center text-xs text-neu-muted py-6 mt-2">
@@ -1071,6 +1082,7 @@ function doPost(e) {
         let isDeleteFilteredMode = false;
         let tempIjazahFile = null;
         let tempTranskripFile = null;
+        let tableRowLimit = 25;
 
         // ============================================================
         // 2. INISIALISASI APLIKASI
@@ -1370,44 +1382,46 @@ function doPost(e) {
             if (classes.includes(prevKelas)) filterKelas.value = prevKelas;
         }
 
-        function updateStats() {
-            const total = archiveRecords.length;
-            const ijazah = archiveRecords.filter(r => r.ijazahName || r.ijazahUrl).length;
-            const transkrip = archiveRecords.filter(r => r.transkripName || r.transkripUrl).length;
-
-            const yearCounts = {};
-            archiveRecords.forEach(r => {
-                if (r.tahunLulus) yearCounts[r.tahunLulus] = (yearCounts[r.tahunLulus] || 0) + 1;
+        function setRowLimit(limit) {
+            tableRowLimit = limit;
+            const buttons = {
+                25: document.getElementById('btnLimit25'),
+                50: document.getElementById('btnLimit50'),
+                100: document.getElementById('btnLimit100'),
+                all: document.getElementById('btnLimitAll')
+            };
+            Object.entries(buttons).forEach(([key, btn]) => {
+                if (!btn) return;
+                if (String(key) === String(limit)) {
+                    btn.classList.add('neu-tab-active');
+                    btn.classList.remove('text-neu-muted');
+                } else {
+                    btn.classList.remove('neu-tab-active');
+                    btn.classList.add('text-neu-muted');
+                }
             });
-            let topYear = '-';
-            let maxCount = 0;
-            for (const [y, c] of Object.entries(yearCounts)) {
-                if (c > maxCount) { maxCount = c; topYear = y; }
-            }
-
-            const elTotal = document.getElementById('statTotal');
-            const elIjazah = document.getElementById('statIjazah');
-            const elTranskrip = document.getElementById('statTranskrip');
-            const elTopYear = document.getElementById('statTopYear');
-
-            if (elTotal) elTotal.textContent = total;
-            if (elIjazah) elIjazah.textContent = ijazah;
-            if (elTranskrip) elTranskrip.textContent = transkrip;
-            if (elTopYear) elTopYear.textContent = topYear;
+            renderAdminTable();
         }
 
         function renderAdminTable() {
             const tbody = document.getElementById('adminTableBody');
             const emptyState = document.getElementById('emptyTableState');
+            const rowCountInfo = document.getElementById('rowCountInfo');
             if (!tbody || !emptyState) return;
 
-            const rows = getFilteredRecords();
-            if (rows.length === 0) {
+            const allRows = getFilteredRecords();
+            if (allRows.length === 0) {
                 tbody.innerHTML = '';
                 emptyState.classList.remove('hidden');
+                if (rowCountInfo) rowCountInfo.textContent = '';
                 return;
             }
             emptyState.classList.add('hidden');
+
+            const rows = tableRowLimit === 'all' ? allRows : allRows.slice(0, tableRowLimit);
+            if (rowCountInfo) {
+                rowCountInfo.textContent = `Menampilkan ${rows.length} dari ${allRows.length} data arsip`;
+            }
 
             tbody.innerHTML = rows.map(r => {
                 const hasIjazah = Boolean(r.ijazahName || r.ijazahUrl);
