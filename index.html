@@ -1077,11 +1077,11 @@
         // agar langsung terhubung otomatis di semua perangkat/browser.
         // =========================================================
         const DEFAULT_GAS_CONFIG = {
-            url: 'https://script.google.com/macros/s/AKfycbzDHt0LPQbexCewzb7awI_ZkYkU5lAKi2itN3qHEc4UiVfkajot2L2Ka8Rm-1M4M-Gqvw/exec',             // Contoh: 'https://script.google.com/macros/s/AKfycb.../exec'
-            sheetId: 'https://docs.google.com/spreadsheets/d/1qfks3_M4-m7Mr08DyOE0M2UAhXOIztAQ9HHs5_M6-n8/edit?usp=sharing',         // Contoh: '1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms'
-            folderIjazah: 'https://drive.google.com/drive/folders/1fTyqbQiOpNRc2q1s0TWCNygCEU3VQbSd?usp=sharing',    // Contoh: '1AbCDefGhIjKlMnOpQrStUvWxYz'
-            folderTranskrip: 'https://drive.google.com/drive/folders/1evJEozSQAs9cYtKTiiVBRvPn4p1FIb4m?usp=sharing', // Contoh: '1AbCDefGhIjKlMnOpQrStUvWxYz'
-            folderFoto: 'https://drive.google.com/drive/folders/1sXO9VD2dPK5ia5uCb9JH6KOHEKmg2wY9?usp=sharing'       // Contoh: '1AbCDefGhIjKlMnOpQrStUvWxYz'
+            url: 'https://script.google.com/macros/s/AKfycbyGAPH11XIx75z_5xYf842isixM1fIXRd-YYkWmWCsIQdC9kYeEafaFHTYNnl_iE84AOg/exec',             // Contoh: 'https://script.google.com/macros/s/AKfycb.../exec'
+            sheetId: '1qfks3_M4-m7Mr08DyOE0M2UAhXOIztAQ9HHs5_M6-n8',         // Contoh: '1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms'
+            folderIjazah: '1fTyqbQiOpNRc2q1s0TWCNygCEU3VQbSd',    // Contoh: '1AbCDefGhIjKlMnOpQrStUvWxYz'
+            folderTranskrip: '1evJEozSQAs9cYtKTiiVBRvPn4p1FIb4m', // Contoh: '1AbCDefGhIjKlMnOpQrStUvWxYz'
+            folderFoto: '1sXO9VD2dPK5ia5uCb9JH6KOHEKmg2wY9'       // Contoh: '1AbCDefGhIjKlMnOpQrStUvWxYz'
         };
 
         // Kode Google Apps Script (Code.gs) siap pakai
@@ -1133,6 +1133,24 @@ function doPost(e) {
       adminSheet.appendRow([a.id || '', a.nama || '', a.jabatan || '', a.username || '', a.password || '', a.role || 'admin']);
     });
     return ContentService.createTextOutput(JSON.stringify({ status: 'admins_synced', count: payload.admins.length }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  // Sinkronisasi REAL-TIME seluruh data Alumni ke sheet DataAlumni (tambah/edit/hapus)
+  if (payload.action === 'syncAllAlumni' && Array.isArray(payload.alumni)) {
+    const alumniHeaders = ['id', 'nama', 'nisn', 'noIjazah', 'tempatLahir', 'tglLahir', 'tahunLulus', 'kelas', 'ijazahName', 'transkripName', 'fotoName', 'updatedAt'];
+    const alumniSheet = getOrCreateSheet(ss, SHEET_NAME, alumniHeaders);
+    alumniSheet.clearContents();
+    alumniSheet.appendRow(alumniHeaders);
+    const nowStr = new Date().toISOString();
+    payload.alumni.forEach(a => {
+      alumniSheet.appendRow([
+        a.id || '', a.nama || '', a.nisn || '', a.noIjazah || '',
+        a.tempatLahir || '', a.tglLahir || '', a.tahunLulus || '', a.kelas || '',
+        a.ijazahName || '', a.transkripName || '', a.fotoName || '', nowStr
+      ]);
+    });
+    return ContentService.createTextOutput(JSON.stringify({ status: 'alumni_synced', count: payload.alumni.length }))
       .setMimeType(ContentService.MimeType.JSON);
   }
 
@@ -1474,187 +1492,56 @@ function doPost(e) {
         /* =========================================================
            DASHBOARD ADMIN: STATISTIK & TABEL
            ========================================================= */
-        function saveLocal() {
+        let alumniSyncTimer = null;
+
+        function pushAlumniToGas() {
+            if (!gasConfig || !gasConfig.url) return;
+            clearTimeout(alumniSyncTimer);
+            const icon = document.getElementById('sync-icon');
+            if (icon) icon.classList.add('fa-spin');
+
+            alumniSyncTimer = setTimeout(() => {
+                const lightweightAlumni = alumniList.map(a => ({
+                    id: a.id || '',
+                    nama: a.nama || '',
+                    nisn: a.nisn || '',
+                    noIjazah: a.noIjazah || '',
+                    tempatLahir: a.tempatLahir || '',
+                    tglLahir: a.tglLahir || '',
+                    tahunLulus: a.tahunLulus || '',
+                    kelas: a.kelas || '',
+                    ijazahName: a.ijazahName || '',
+                    transkripName: a.transkripName || '',
+                    fotoName: a.fotoName || ''
+                }));
+
+                fetch(gasConfig.url, {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'syncAllAlumni', alumni: lightweightAlumni })
+                }).then(res => {
+                    if (res.ok) {
+                        const now = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+                        const timeEl = document.getElementById('last-sync-time');
+                        if (timeEl) timeEl.textContent = `Tersinkron ${now} WIB`;
+                    }
+                }).catch(() => {
+                    // Tetap aman di penyimpanan lokal jika sedang offline
+                }).finally(() => {
+                    if (icon) icon.classList.remove('fa-spin');
+                });
+            }, 400);
+        }
+
+        function saveLocal(skipGasSync = false) {
             localStorage.setItem('simdizani_alumni', JSON.stringify(alumniList));
             updateStats();
             updateYearFilterOptions();
             renderAdminTable();
             const now = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-            document.getElementById('last-sync-time').textContent = `Pukul ${now} WIB`;
-        }
-
-        function updateYearFilterOptions() {
-            const select = document.getElementById('filter-year');
-            if (!select) return;
-            const currentVal = select.value;
-            const years = [...new Set(
-                alumniList
-                    .map(a => String(a.tahunLulus || '').trim())
-                    .filter(Boolean)
-            )].sort((a, b) => Number(b) - Number(a));
-
-            select.innerHTML = '<option value="">Semua Tahun Lulus</option>' +
-                years.map(y => `<option value="${y}">${y}</option>`).join('');
-
-            select.value = years.includes(currentVal) ? currentVal : '';
-        }
-
-        function updateStats() {
-            document.getElementById('stat-total').textContent = alumniList.length;
-            document.getElementById('stat-ijazah').textContent = alumniList.filter(a => a.ijazahName || a.ijazahData).length;
-            document.getElementById('stat-transkrip').textContent = alumniList.filter(a => a.transkripName || a.transkripData).length;
-            document.getElementById('stat-foto').textContent = alumniList.filter(a => a.fotoName || a.fotoData).length;
-        }
-
-        function goToPage(action) {
-            if (action === 'first') currentPage = 1;
-            else if (action === 'prev' && currentPage > 1) currentPage--;
-            else if (action === 'next' && currentPage < totalPages) currentPage++;
-            else if (action === 'last') currentPage = totalPages;
-            renderAdminTable();
-        }
-
-        function renderAdminTable() {
-            const tbody = document.getElementById('alumni-table-body');
-            if (!tbody) return;
-            const q = (document.getElementById('search-input')?.value || '').toLowerCase();
-            const yr = document.getElementById('filter-year')?.value || '';
-            const rowLimitVal = document.getElementById('filter-rows')?.value || '25';
-
-            const filtered = alumniList.filter(a => {
-                const matchQ = a.nama.toLowerCase().includes(q) || a.nisn.includes(q) || (a.kelas || '').toLowerCase().includes(q) || (a.noIjazah || '').toLowerCase().includes(q);
-                const matchYr = !yr || String(a.tahunLulus) === yr;
-                return matchQ && matchYr;
-            });
-
-            const limit = rowLimitVal === 'all' ? Math.max(filtered.length, 1) : parseInt(rowLimitVal, 10);
-            totalPages = Math.max(Math.ceil(filtered.length / limit), 1);
-            if (currentPage > totalPages) currentPage = totalPages;
-            if (currentPage < 1) currentPage = 1;
-
-            const startIdx = rowLimitVal === 'all' ? 0 : (currentPage - 1) * limit;
-            const displayed = rowLimitVal === 'all' ? filtered : filtered.slice(startIdx, startIdx + limit);
-
-            const pageIndicator = document.getElementById('page-indicator');
-            if (pageIndicator) pageIndicator.textContent = `Hal ${currentPage} / ${totalPages}`;
-            const btnFirst = document.getElementById('btn-page-first');
-            const btnPrev = document.getElementById('btn-page-prev');
-            const btnNext = document.getElementById('btn-page-next');
-            const btnLast = document.getElementById('btn-page-last');
-            if (btnFirst) btnFirst.disabled = currentPage <= 1;
-            if (btnPrev) btnPrev.disabled = currentPage <= 1;
-            if (btnNext) btnNext.disabled = currentPage >= totalPages;
-            if (btnLast) btnLast.disabled = currentPage >= totalPages;
-
-            const countInfoEl = document.getElementById('table-count-info');
-            if (countInfoEl) {
-                countInfoEl.textContent = `Menampilkan ${displayed.length} dari ${filtered.length} data alumni`;
-            }
-
-            if (displayed.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-500 font-medium">Tidak ada data alumni yang sesuai.</td></tr>`;
-                return;
-            }
-
-            tbody.innerHTML = displayed.map(a => {
-                const fotoSrc = a.fotoData || `https://placehold.co/80x80/e0e5ec/3b5bdb?text=${encodeURIComponent(a.nama.charAt(0))}`;
-                return `
-                    <tr class="hover:bg-white/30 transition">
-                        <td class="py-3.5 px-4">
-                            <div class="flex items-center gap-3">
-                                <img src="${fotoSrc}" alt="${a.nama}" class="w-10 h-10 rounded-xl object-cover shadow-sm bg-slate-200 shrink-0">
-                                <div>
-                                    <p class="font-bold text-slate-800">${a.nama}</p>
-                                    <p class="text-[11px] text-slate-500 font-mono">ID: ${a.id}</p>
-                                </div>
-                            </div>
-                        </td>
-                        <td class="py-3.5 px-4">
-                            <p class="font-bold text-slate-700 font-mono text-xs">${a.nisn}</p>
-                            <p class="text-[11px] text-slate-500">Kelas ${a.kelas}</p>
-                        </td>
-                        <td class="py-3.5 px-4">
-                            <p class="font-mono text-xs font-semibold text-slate-700">${a.noIjazah || '-'}</p>
-                        </td>
-                        <td class="py-3.5 px-4 text-xs text-slate-600 font-medium">
-                            ${a.tempatLahir},<br>${formatDateID(a.tglLahir)}
-                        </td>
-                        <td class="py-3.5 px-4 text-center">
-                            <span class="neu-flat-sm px-3 py-1 rounded-full text-xs font-extrabold text-[#3b5bdb]">${a.tahunLulus}</span>
-                        </td>
-                        <td class="py-3.5 px-4">
-                            <div class="flex items-center justify-center gap-1.5">
-                                <button onclick="previewFileById('${a.id}', 'ijazah')" title="Lihat Ijazah" class="neu-btn w-8 h-8 flex items-center justify-center text-rose-600 text-xs">
-                                    <i class="fa-solid fa-file-pdf"></i>
-                                </button>
-                                <button onclick="previewFileById('${a.id}', 'transkrip')" title="Lihat Transkrip" class="neu-btn w-8 h-8 flex items-center justify-center text-amber-600 text-xs">
-                                    <i class="fa-solid fa-file-lines"></i>
-                                </button>
-                                <button onclick="previewFileById('${a.id}', 'foto')" title="Lihat Pasfoto" class="neu-btn w-8 h-8 flex items-center justify-center text-purple-600 text-xs">
-                                    <i class="fa-solid fa-image"></i>
-                                </button>
-                            </div>
-                        </td>
-                        <td class="py-3.5 px-4">
-                            <div class="flex items-center justify-center gap-2">
-                                <button onclick="editAlumni('${a.id}')" title="Edit Data" class="neu-btn w-8 h-8 flex items-center justify-center text-[#3b5bdb] text-xs">
-                                    <i class="fa-solid fa-pen-to-square"></i>
-                                </button>
-                                <button onclick="deleteAlumni('${a.id}')" title="Hapus Data" class="neu-btn w-8 h-8 flex items-center justify-center text-rose-600 text-xs">
-                                    <i class="fa-solid fa-trash"></i>
-                                </button>
-                            </div>
-                        </td>
-                    </tr>
-                `;
-            }).join('');
-        }
-
-        function formatDateID(dateStr) {
-            if (!dateStr) return '-';
-            const d = new Date(dateStr + 'T00:00:00');
-            return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
-        }
-
-        /* =========================================================
-           CRUD ALUMNI & UPLOAD FILE BASE64
-           ========================================================= */
-        function openAlumniFormModal() {
-            const form = document.getElementById('alumni-data-form');
-            const modal = document.getElementById('modal-alumni-form');
-            if (!form || !modal) {
-                showToast('Modal form data alumni tidak ditemukan.', 'error');
-                return;
-            }
-            form.reset();
-            const editIdEl = document.getElementById('edit-alumni-id');
-            if (editIdEl) editIdEl.value = '';
-            const titleEl = document.getElementById('modal-form-title');
-            if (titleEl) titleEl.textContent = 'Tambah Data Alumni';
-
-            const labels = [
-                { id: 'label-file-ijazah', text: 'Pilih file PDF...' },
-                { id: 'label-file-transkrip', text: 'Pilih file PDF...' },
-                { id: 'label-file-foto', text: 'Pilih gambar...' }
-            ];
-            labels.forEach(item => {
-                const el = document.getElementById(item.id);
-                if (el) {
-                    el.textContent = item.text;
-                    el.classList.remove('text-emerald-600', 'font-bold');
-                }
-            });
-
-            tempUploads = { ijazah: null, transkrip: null, foto: null };
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function closeAlumniFormModal() {
-            const modal = document.getElementById('modal-alumni-form');
-            if (modal) {
-                modal.classList.add('hidden');
-                modal.classList.remove('flex');
+            const timeEl = document.getElementById('last-sync-time');
+            if (timeEl) timeEl.textContent = `Pukul ${now} WIB`;
+            if (!skipGasSync) {
+                pushAlumniToGas();
             }
         }
 
@@ -1866,22 +1753,22 @@ function doPost(e) {
                             renderAdminList();
                             updatedInfo.push(`${json.admins.length} admin`);
                         }
-                        saveLocal();
+                        saveLocal(true);
                         if (updatedInfo.length > 0) {
                             showToast(`Sinkronisasi berhasil! Data terbaru diambil (${updatedInfo.join(', ')}).`, 'success');
                         } else {
                             showToast('Terhubung ke GAS, tetapi belum ada data baru di Spreadsheet.', 'info');
                         }
                     } else {
-                        saveLocal();
+                        saveLocal(true);
                         showToast('Terhubung ke GAS, tetapi format respons tidak sesuai.', 'info');
                     }
                 } else {
-                    saveLocal();
+                    saveLocal(true);
                     showToast('Sinkronisasi penyimpanan lokal selesai.', 'info');
                 }
             } catch (err) {
-                saveLocal();
+                saveLocal(true);
                 showToast('Gagal menghubungi server GAS. Menggunakan data lokal.', 'error');
             } finally {
                 setTimeout(() => {
@@ -2502,6 +2389,160 @@ function doPost(e) {
 
         function closePreviewModal() {
             const modal = document.getElementById('modal-preview');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        /* =========================================================
+           FUNGSI BANTU, STATISTIK, FILTER & TABEL ADMIN
+           ========================================================= */
+        function formatDateID(dateStr) {
+            if (!dateStr) return '-';
+            const parts = String(dateStr).split('-');
+            if (parts.length !== 3) return dateStr;
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            const m = parseInt(parts[1], 10) - 1;
+            return `${parts[2]} ${months[m] || parts[1]} ${parts[0]}`;
+        }
+
+        function updateYearFilterOptions() {
+            const select = document.getElementById('filter-year');
+            if (!select) return;
+            const currentVal = select.value;
+            const years = [...new Set(alumniList.map(a => String(a.tahunLulus || '').trim()).filter(Boolean))].sort((a, b) => b.localeCompare(a));
+            select.innerHTML = `<option value="">Semua Tahun Lulus</option>` + years.map(y => `<option value="${y}">${y}</option>`).join('');
+            if (years.includes(currentVal)) select.value = currentVal;
+        }
+
+        function updateStats() {
+            const setEl = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = val;
+            };
+            setEl('stat-total', alumniList.length);
+            setEl('stat-ijazah', alumniList.filter(a => a.ijazahData || a.ijazahName).length);
+            setEl('stat-transkrip', alumniList.filter(a => a.transkripData || a.transkripName).length);
+            setEl('stat-foto', alumniList.filter(a => a.fotoData || a.fotoName).length);
+        }
+
+        function goToPage(action) {
+            if (action === 'first') currentPage = 1;
+            else if (action === 'prev' && currentPage > 1) currentPage--;
+            else if (action === 'next' && currentPage < totalPages) currentPage++;
+            else if (action === 'last') currentPage = totalPages;
+            renderAdminTable();
+        }
+
+        function renderAdminTable() {
+            const tbody = document.getElementById('alumni-table-body');
+            if (!tbody) return;
+
+            const searchVal = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
+            const yearVal = (document.getElementById('filter-year')?.value || '').trim();
+            const rowsVal = document.getElementById('filter-rows')?.value || '25';
+
+            const filtered = alumniList.filter(a => {
+                const matchSearch = !searchVal ||
+                    String(a.nama || '').toLowerCase().includes(searchVal) ||
+                    String(a.nisn || '').toLowerCase().includes(searchVal) ||
+                    String(a.kelas || '').toLowerCase().includes(searchVal) ||
+                    String(a.noIjazah || '').toLowerCase().includes(searchVal);
+                const matchYear = !yearVal || String(a.tahunLulus || '') === yearVal;
+                return matchSearch && matchYear;
+            });
+
+            const perPage = rowsVal === 'all' ? (filtered.length || 1) : parseInt(rowsVal, 10);
+            totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
+            if (currentPage > totalPages) currentPage = totalPages;
+            if (currentPage < 1) currentPage = 1;
+
+            const startIdx = (currentPage - 1) * perPage;
+            const pageData = filtered.slice(startIdx, startIdx + perPage);
+
+            if (pageData.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="py-10 text-center text-xs text-slate-500 font-medium">
+                            Belum ada data alumni yang ditampilkan. Klik <strong>+ Tambah Data Alumni</strong> atau <strong>Tambah Data Kolektif</strong> untuk mulai menambahkan.
+                        </td>
+                    </tr>`;
+            } else {
+                tbody.innerHTML = pageData.map(a => `
+                    <tr class="hover:bg-white/25 transition-colors">
+                        <td class="py-3 px-4 font-bold text-slate-800">${a.nama || '-'}</td>
+                        <td class="py-3 px-4">
+                            <div class="font-mono text-xs font-bold text-slate-700">${a.nisn || '-'}</div>
+                            <div class="text-[11px] text-slate-500">Kelas ${a.kelas || '-'}</div>
+                        </td>
+                        <td class="py-3 px-4 font-mono text-xs text-slate-700">${a.noIjazah || '-'}</td>
+                        <td class="py-3 px-4 text-xs text-slate-600">${a.tempatLahir || '-'}, ${formatDateID(a.tglLahir)}</td>
+                        <td class="py-3 px-4 text-center font-bold text-[#3b5bdb]">${a.tahunLulus || '-'}</td>
+                        <td class="py-3 px-4">
+                            <div class="flex items-center justify-center gap-1.5">
+                                <button type="button" onclick="previewFileById('${a.id}', 'ijazah')" title="Lihat Ijazah" class="neu-btn px-2 py-1 text-[10px] font-bold ${a.ijazahData ? 'text-rose-600' : 'text-slate-400'}">Ijazah</button>
+                                <button type="button" onclick="previewFileById('${a.id}', 'transkrip')" title="Lihat Transkrip" class="neu-btn px-2 py-1 text-[10px] font-bold ${a.transkripData ? 'text-amber-600' : 'text-slate-400'}">Transkrip</button>
+                                <button type="button" onclick="previewFileById('${a.id}', 'foto')" title="Lihat Pasfoto" class="neu-btn px-2 py-1 text-[10px] font-bold ${a.fotoData ? 'text-purple-600' : 'text-slate-400'}">Foto</button>
+                            </div>
+                        </td>
+                        <td class="py-3 px-4">
+                            <div class="flex items-center justify-center gap-1.5">
+                                <button type="button" onclick="editAlumni('${a.id}')" title="Edit" class="neu-btn w-8 h-8 flex items-center justify-center text-[#3b5bdb] text-xs">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                </button>
+                                <button type="button" onclick="deleteAlumni('${a.id}')" title="Hapus" class="neu-btn w-8 h-8 flex items-center justify-center text-rose-600 text-xs">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+
+            const countInfo = document.getElementById('table-count-info');
+            if (countInfo) countInfo.textContent = `Menampilkan ${pageData.length} dari ${filtered.length} data`;
+            const pageInd = document.getElementById('page-indicator');
+            if (pageInd) pageInd.textContent = `Hal ${currentPage} / ${totalPages}`;
+
+            const btnFirst = document.getElementById('btn-page-first');
+            const btnPrev = document.getElementById('btn-page-prev');
+            const btnNext = document.getElementById('btn-page-next');
+            const btnLast = document.getElementById('btn-page-last');
+            if (btnFirst) btnFirst.disabled = currentPage <= 1;
+            if (btnPrev) btnPrev.disabled = currentPage <= 1;
+            if (btnNext) btnNext.disabled = currentPage >= totalPages;
+            if (btnLast) btnLast.disabled = currentPage >= totalPages;
+        }
+
+        function openAlumniFormModal() {
+            const modal = document.getElementById('modal-alumni-form');
+            if (!modal) {
+                showToast('Modal Tambah Data Alumni tidak ditemukan.', 'error');
+                return;
+            }
+            const form = document.getElementById('alumni-data-form');
+            if (form) form.reset();
+            const editId = document.getElementById('edit-alumni-id');
+            if (editId) editId.value = '';
+            const title = document.getElementById('modal-form-title');
+            if (title) title.textContent = 'Tambah Data Alumni';
+            tempUploads = { ijazah: null, transkrip: null, foto: null };
+
+            ['ijazah', 'transkrip', 'foto'].forEach(type => {
+                const el = document.getElementById(`label-file-${type}`);
+                if (el) {
+                    el.textContent = type === 'foto' ? 'Pilih gambar...' : 'Pilih file PDF...';
+                    el.classList.remove('text-emerald-600', 'font-bold');
+                }
+            });
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeAlumniFormModal() {
+            const modal = document.getElementById('modal-alumni-form');
             if (modal) {
                 modal.classList.add('hidden');
                 modal.classList.remove('flex');
