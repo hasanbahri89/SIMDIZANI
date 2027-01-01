@@ -1074,23 +1074,56 @@
         // Kode Google Apps Script (Code.gs) siap pakai
         const GAS_SCRIPT_CODE = `// KODE GOOGLE APPS SCRIPT - SIMDIZANI SMP NEGERI 3 BLANAKAN
 const SHEET_NAME = 'DataAlumni';
+const ADMIN_SHEET_NAME = 'DataAdmin';
 
-function doGet(e) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME) || SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+function getOrCreateSheet(ss, name, headers) {
+  let sheet = ss.getSheetByName(name);
+  if (!sheet) {
+    sheet = ss.insertSheet(name);
+    if (headers && headers.length) sheet.appendRow(headers);
+  }
+  return sheet;
+}
+
+function sheetToObjects(sheet) {
+  if (!sheet) return [];
   const rows = sheet.getDataRange().getValues();
+  if (rows.length <= 1) return [];
   const headers = rows.shift();
-  const data = rows.map(r => {
+  return rows.map(r => {
     const obj = {};
     headers.forEach((h, i) => obj[h] = r[i]);
     return obj;
   });
-  return ContentService.createTextOutput(JSON.stringify({ status: 'ok', data: data }))
+}
+
+function doGet(e) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEET_NAME) || ss.getSheets()[0];
+  const adminSheet = getOrCreateSheet(ss, ADMIN_SHEET_NAME, ['id', 'nama', 'jabatan', 'username', 'password', 'role']);
+  const data = sheetToObjects(sheet);
+  const admins = sheetToObjects(adminSheet);
+  return ContentService.createTextOutput(JSON.stringify({ status: 'ok', data: data, admins: admins }))
     .setMimeType(ContentService.MimeType.JSON);
 }
 
 function doPost(e) {
   const payload = JSON.parse(e.postData.contents);
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME) || SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  // Sinkronisasi daftar akun Admin ke sheet DataAdmin
+  if (payload.action === 'syncAdmins' && Array.isArray(payload.admins)) {
+    const adminSheet = getOrCreateSheet(ss, ADMIN_SHEET_NAME, ['id', 'nama', 'jabatan', 'username', 'password', 'role']);
+    adminSheet.clearContents();
+    adminSheet.appendRow(['id', 'nama', 'jabatan', 'username', 'password', 'role']);
+    payload.admins.forEach(a => {
+      adminSheet.appendRow([a.id || '', a.nama || '', a.jabatan || '', a.username || '', a.password || '', a.role || 'admin']);
+    });
+    return ContentService.createTextOutput(JSON.stringify({ status: 'admins_synced', count: payload.admins.length }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  const sheet = ss.getSheetByName(SHEET_NAME) || ss.getSheets()[0];
 
   function getOrCreateFolder(name) {
     const folders = DriveApp.getFoldersByName(name);
@@ -1800,13 +1833,27 @@ function doPost(e) {
                 if (gasConfig && gasConfig.url) {
                     const res = await fetch(gasConfig.url);
                     const json = await res.json();
-                    if (json && json.status === 'ok' && Array.isArray(json.data) && json.data.length > 0) {
-                        alumniList = json.data;
+                    let updatedInfo = [];
+                    if (json && json.status === 'ok') {
+                        if (Array.isArray(json.data) && json.data.length > 0) {
+                            alumniList = json.data;
+                            updatedInfo.push(`${json.data.length} alumni`);
+                        }
+                        if (Array.isArray(json.admins) && json.admins.length > 0) {
+                            adminList = json.admins;
+                            localStorage.setItem('simdizani_admins', JSON.stringify(adminList));
+                            renderAdminList();
+                            updatedInfo.push(`${json.admins.length} admin`);
+                        }
                         saveLocal();
-                        showToast('Sinkronisasi berhasil! Data terbaru diambil dari Google Spreadsheet.', 'success');
+                        if (updatedInfo.length > 0) {
+                            showToast(`Sinkronisasi berhasil! Data terbaru diambil (${updatedInfo.join(', ')}).`, 'success');
+                        } else {
+                            showToast('Terhubung ke GAS, tetapi belum ada data baru di Spreadsheet.', 'info');
+                        }
                     } else {
                         saveLocal();
-                        showToast('Terhubung ke GAS, tetapi belum ada data baru di Spreadsheet.', 'info');
+                        showToast('Terhubung ke GAS, tetapi format respons tidak sesuai.', 'info');
                     }
                 } else {
                     saveLocal();
@@ -2004,39 +2051,47 @@ function doPost(e) {
 
         function saveAdminsLocal() {
             localStorage.setItem('simdizani_admins', JSON.stringify(adminList));
+            if (gasConfig && gasConfig.url) {
+                fetch(gasConfig.url, {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'syncAdmins', admins: adminList })
+                }).catch(() => {
+                    // Abaikan jika sedang offline / gagal kirim ke GAS
+                });
+            }
         }
 
         function renderAdminList() {
             const container = document.getElementById('admin-list-container');
-            document.getElementById('admin-count-badge').textContent = adminList.length;
+            const badge = document.getElementById('admin-count-badge');
+            if (badge) badge.textContent = adminList.length;
+            if (!container) return;
 
-            container.innerHTML = adminList.map(adm => {
-                const role = adm.role || 'admin';
-                const isSuper = role === 'superadmin';
-                const superCount = adminList.filter(a => (a.role || 'admin') === 'superadmin').length;
-                const isProtected = adminList.length <= 1 || (isSuper && superCount <= 1);
+            if (adminList.length === 0) {
+                container.innerHTML = `<div class="neu-inset-sm p-4 text-center text-xs text-slate-500">Belum ada akun admin.</div>`;
+                return;
+            }
+
+            container.innerHTML = adminList.map(a => {
+                const isSuper = a.role === 'superadmin';
                 return `
                     <div class="neu-flat-sm p-3.5 rounded-xl flex items-center justify-between gap-3">
-                        <div class="flex items-center gap-3 min-w-0">
-                            <div class="neu-inset-sm w-9 h-9 rounded-lg flex items-center justify-center ${isSuper ? 'text-purple-600' : 'text-[#3b5bdb]'} shrink-0">
-                                <i class="fa-solid ${isSuper ? 'fa-crown' : 'fa-user-gear'} text-sm"></i>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2">
+                                <p class="text-xs font-extrabold text-slate-800 truncate">${a.nama}</p>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isSuper ? 'bg-purple-100 text-purple-700' : 'bg-indigo-100 text-indigo-700'}">
+                                    ${isSuper ? 'Superadmin' : 'Admin'}
+                                </span>
                             </div>
-                            <div class="min-w-0">
-                                <div class="flex items-center gap-2">
-                                    <p class="text-xs font-extrabold text-slate-800 truncate">${adm.nama}</p>
-                                    <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase ${isSuper ? 'bg-purple-100 text-purple-700' : 'bg-indigo-100 text-[#3b5bdb]'}">${role}</span>
-                                </div>
-                                <p class="text-[11px] text-slate-500 truncate">${adm.jabatan || 'Staff Admin'} &bull; <span class="font-mono">@${adm.username}</span></p>
-                            </div>
+                            <p class="text-[11px] text-slate-500 truncate mt-0.5">
+                                <span class="font-mono font-semibold text-slate-600">@${a.username}</span>${a.jabatan ? ' &bull; ' + a.jabatan : ''}
+                            </p>
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0">
-                            <button type="button" onclick="editAdmin('${adm.id}')" title="Edit Akun"
-                                class="neu-btn w-8 h-8 flex items-center justify-center text-xs text-[#3b5bdb]">
+                            <button type="button" onclick="editAdmin('${a.id}')" title="Edit Akun" class="neu-btn w-8 h-8 flex items-center justify-center text-[#3b5bdb] text-xs">
                                 <i class="fa-solid fa-pen-to-square"></i>
                             </button>
-                            <button type="button" onclick="deleteAdmin('${adm.id}')" ${isProtected ? 'disabled' : ''}
-                                title="${isProtected ? 'Minimal harus ada 1 Superadmin aktif' : 'Hapus Akun'}"
-                                class="neu-btn w-8 h-8 flex items-center justify-center text-xs ${isProtected ? 'text-slate-300 cursor-not-allowed' : 'text-rose-600'}">
+                            <button type="button" onclick="deleteAdmin('${a.id}')" title="Hapus Akun" class="neu-btn w-8 h-8 flex items-center justify-center text-rose-600 text-xs">
                                 <i class="fa-solid fa-trash"></i>
                             </button>
                         </div>
@@ -2048,58 +2103,50 @@ function doPost(e) {
         function handleAddAdmin(e) {
             e.preventDefault();
             if (currentRole !== 'superadmin') {
-                showToast('Akses ditolak! Hanya Superadmin yang dapat menambah atau mengedit akun admin.', 'error');
+                showToast('Akses ditolak! Hanya Superadmin yang dapat mengelola akun admin.', 'error');
                 return;
             }
-            const editId = document.getElementById('edit-admin-id').value;
-            const nama = document.getElementById('new-admin-name').value.trim();
-            const jabatan = document.getElementById('new-admin-jabatan').value.trim();
-            const username = document.getElementById('new-admin-user').value.trim().toLowerCase().replace(/\s+/g, '');
-            const password = document.getElementById('new-admin-pass').value;
-            const role = document.getElementById('new-admin-role').value;
+            const editId = (document.getElementById('edit-admin-id')?.value || '').trim();
+            const nama = (document.getElementById('new-admin-name')?.value || '').trim();
+            const jabatan = (document.getElementById('new-admin-jabatan')?.value || '').trim();
+            const username = (document.getElementById('new-admin-user')?.value || '').trim();
+            const role = (document.getElementById('new-admin-role')?.value || 'admin').trim();
+            const password = (document.getElementById('new-admin-pass')?.value || '').trim();
+
+            if (!nama || !username || !password) {
+                showToast('Mohon lengkapi nama, username, dan password!', 'error');
+                return;
+            }
 
             if (editId) {
-                if (adminList.some(a => a.id !== editId && a.username.toLowerCase() === username)) {
-                    showToast(`Username "@${username}" sudah digunakan!`, 'error');
+                if (adminList.some(a => a.id !== editId && a.username === username)) {
+                    showToast(`Username "${username}" sudah digunakan akun lain!`, 'error');
                     return;
                 }
                 const idx = adminList.findIndex(a => a.id === editId);
-                if (idx === -1) return;
-
-                const oldRole = adminList[idx].role || 'admin';
-                const superCount = adminList.filter(a => (a.role || 'admin') === 'superadmin').length;
-                if (oldRole === 'superadmin' && role !== 'superadmin' && superCount <= 1) {
-                    showToast('Minimal harus ada 1 akun Superadmin aktif!', 'error');
+                if (idx !== -1) {
+                    adminList[idx] = { ...adminList[idx], nama, jabatan, username, role, password };
+                    showToast(`Akun admin "${nama}" berhasil diperbarui!`, 'success');
+                }
+            } else {
+                if (adminList.some(a => a.username === username)) {
+                    showToast(`Username "${username}" sudah terdaftar!`, 'error');
                     return;
                 }
-
-                adminList[idx] = { ...adminList[idx], nama, jabatan, username, password, role };
-                saveAdminsLocal();
-                renderAdminList();
-                resetAdminForm();
-                showToast(`Akun "${nama}" (@${username}) berhasil diperbarui!`, 'success');
-                return;
+                adminList.push({
+                    id: 'ADM-' + String(Math.floor(100 + Math.random() * 900)),
+                    nama,
+                    jabatan,
+                    username,
+                    password,
+                    role
+                });
+                showToast(`Akun admin "${nama}" berhasil ditambahkan!`, 'success');
             }
 
-            if (adminList.some(a => a.username.toLowerCase() === username)) {
-                showToast(`Username "@${username}" sudah digunakan!`, 'error');
-                return;
-            }
-
-            const newAdmin = {
-                id: (role === 'superadmin' ? 'SUP-' : 'ADM-') + String(Math.floor(100 + Math.random() * 900)),
-                nama,
-                jabatan,
-                username,
-                password,
-                role
-            };
-
-            adminList.push(newAdmin);
             saveAdminsLocal();
-            renderAdminList();
             resetAdminForm();
-            showToast(`Akun ${role} "${nama}" (@${username}) berhasil ditambahkan!`, 'success');
+            renderAdminList();
         }
 
         function deleteAdmin(id) {
@@ -2107,145 +2154,45 @@ function doPost(e) {
                 showToast('Akses ditolak! Hanya Superadmin yang dapat menghapus akun admin.', 'error');
                 return;
             }
-            if (adminList.length <= 1) {
-                showToast('Tidak dapat menghapus akun terakhir!', 'error');
-                return;
-            }
             const target = adminList.find(a => a.id === id);
             if (!target) return;
-            const isSuper = (target.role || 'admin') === 'superadmin';
-            const superCount = adminList.filter(a => (a.role || 'admin') === 'superadmin').length;
-            if (isSuper && superCount <= 1) {
+
+            if (target.role === 'superadmin' && adminList.filter(a => a.role === 'superadmin').length <= 1) {
                 showToast('Minimal harus ada 1 akun Superadmin aktif!', 'error');
                 return;
             }
+
             adminList = adminList.filter(a => a.id !== id);
             saveAdminsLocal();
             renderAdminList();
-            showToast(`Akun "${target.nama}" telah dihapus.`, 'info');
+            showToast(`Akun admin "${target.nama}" telah dihapus.`, 'info');
         }
 
         /* =========================================================
-           TAMBAH DATA KOLEKTIF (IMPOR EXCEL & UNGGAH BERKAS MASSAL)
+           MODAL TAMBAH DATA KOLEKTIF (EXCEL & BERKAS MASSAL)
            ========================================================= */
         function openBulkModal() {
             const modal = document.getElementById('modal-bulk');
-            if (!modal) return;
-            switchBulkTab('csv');
-            const csvLabel = document.getElementById('bulk-csv-label');
-            const filesLabel = document.getElementById('bulk-files-label');
+            if (!modal) {
+                showToast('Modal Tambah Data Kolektif tidak ditemukan.', 'error');
+                return;
+            }
             const resultLog = document.getElementById('bulk-result-log');
-            if (csvLabel) csvLabel.textContent = 'Klik untuk memilih file (.xlsx / .xls)';
-            if (filesLabel) filesLabel.textContent = 'Klik untuk memilih beberapa file PDF / Gambar';
             if (resultLog) {
                 resultLog.innerHTML = '';
                 resultLog.classList.add('hidden');
             }
-            modal.classList.replace('hidden', 'flex');
+            switchBulkTab('csv');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
         }
 
         function closeBulkModal() {
             const modal = document.getElementById('modal-bulk');
-            if (!modal) return;
-            modal.classList.replace('flex', 'hidden');
-        }
-
-        function downloadExcelTemplate() {
-            if (typeof XLSX === 'undefined') {
-                showToast('Pustaka Excel (SheetJS) gagal dimuat. Periksa koneksi internet.', 'error');
-                return;
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
             }
-            const templateData = [
-                {
-                    nama: 'Budi Santoso',
-                    nisn: '0091112223',
-                    tempatLahir: 'Subang',
-                    tglLahir: '2009-04-12',
-                    tahunLulus: '2026',
-                    kelas: 'IX-A'
-                },
-                {
-                    nama: 'Ani Wijaya',
-                    nisn: '0094445556',
-                    tempatLahir: 'Subang',
-                    tglLahir: '2009-09-20',
-                    tahunLulus: '2026',
-                    kelas: 'IX-B'
-                }
-            ];
-            const ws = XLSX.utils.json_to_sheet(templateData);
-            ws['!cols'] = [
-                { wch: 22 }, { wch: 15 }, { wch: 16 },
-                { wch: 14 }, { wch: 12 }, { wch: 10 }
-            ];
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, 'DataAlumni');
-            XLSX.writeFile(wb, 'Template_Data_Alumni_SIMDIZANI.xlsx');
-            showToast('Template Excel (.xlsx) berhasil diunduh.', 'success');
-        }
-
-        function handleBulkExcelSelect(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            if (typeof XLSX === 'undefined') {
-                showToast('Pustaka Excel (SheetJS) gagal dimuat. Periksa koneksi internet.', 'error');
-                return;
-            }
-            const label = document.getElementById('bulk-csv-label');
-            if (label) label.textContent = file.name;
-
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                try {
-                    const data = new Uint8Array(e.target.result);
-                    const workbook = XLSX.read(data, { type: 'array' });
-                    const firstSheetName = workbook.SheetNames[0];
-                    const worksheet = workbook.Sheets[firstSheetName];
-                    const rows = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
-
-                    if (!rows || rows.length === 0) {
-                        showToast('File Excel kosong atau tidak memiliki baris data.', 'error');
-                        return;
-                    }
-
-                    let added = 0;
-                    rows.forEach(r => {
-                        const nama = String(r.nama || r.Nama || '').trim();
-                        const nisn = String(r.nisn || r.NISN || '').trim();
-                        const tempatLahir = String(r.tempatLahir || r['Tempat Lahir'] || 'Subang').trim();
-                        const tglLahir = String(r.tglLahir || r['Tanggal Lahir'] || '2009-01-01').trim();
-                        const tahunLulus = String(r.tahunLulus || r['Tahun Lulus'] || '2026').trim();
-                        const kelas = String(r.kelas || r.Kelas || 'IX-A').trim();
-
-                        if (!nama || !nisn) return;
-                        if (alumniList.some(a => a.nisn === nisn)) return;
-
-                        alumniList.unshift({
-                            id: 'ALM-' + String(Math.floor(100 + Math.random() * 900)),
-                            nama,
-                            nisn,
-                            tempatLahir,
-                            tglLahir,
-                            tahunLulus,
-                            kelas,
-                            ijazahName: `IJAZAH_${nisn}.pdf`,
-                            ijazahData: null,
-                            transkripName: `TRANSKRIP_${nisn}.pdf`,
-                            transkripData: null,
-                            fotoName: `FOTO_${nisn}.jpg`,
-                            fotoData: null
-                        });
-                        added++;
-                    });
-
-                    saveLocal();
-                    showToast(`${added} data alumni baru berhasil diimpor dari Excel!`, added > 0 ? 'success' : 'info');
-                } catch (err) {
-                    showToast('Gagal membaca file Excel. Pastikan format sesuai template.', 'error');
-                }
-                event.target.value = '';
-            };
-            reader.readAsArrayBuffer(file);
         }
 
         function switchBulkTab(tab) {
@@ -2266,6 +2213,75 @@ function doPost(e) {
                 panelFiles.classList.remove('hidden');
                 panelCsv.classList.add('hidden');
             }
+        }
+
+        function downloadExcelTemplate() {
+            if (typeof XLSX === 'undefined') {
+                downloadCsvTemplate();
+                return;
+            }
+            const sampleData = [
+                { nama: 'Budi Santoso', nisn: '0091112223', tempatLahir: 'Subang', tglLahir: '2009-04-12', tahunLulus: '2026', kelas: 'IX-A' },
+                { nama: 'Ani Wijaya', nisn: '0094445556', tempatLahir: 'Subang', tglLahir: '2009-09-20', tahunLulus: '2026', kelas: 'IX-B' }
+            ];
+            const ws = XLSX.utils.json_to_sheet(sampleData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'DataAlumni');
+            XLSX.writeFile(wb, 'Template_Data_Alumni_SIMDIZANI.xlsx');
+            showToast('Template Excel (.xlsx) berhasil diunduh.', 'success');
+        }
+
+        function handleBulkExcelSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const csvLabel = document.getElementById('bulk-csv-label');
+            if (csvLabel) csvLabel.textContent = file.name;
+
+            if (typeof XLSX === 'undefined') {
+                showToast('Library Excel (XLSX) belum termuat.', 'error');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const wb = XLSX.read(data, { type: 'array' });
+                    const sheet = wb.Sheets[wb.SheetNames[0]];
+                    const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+                    let added = 0;
+                    rows.forEach(row => {
+                        const nama = String(row.nama || row.Nama || '').trim();
+                        const nisn = String(row.nisn || row.NISN || '').trim();
+                        if (!nama || !nisn) return;
+                        if (alumniList.some(a => a.nisn === nisn)) return;
+
+                        alumniList.unshift({
+                            id: 'ALM-' + String(Math.floor(100 + Math.random() * 900)),
+                            nama,
+                            nisn,
+                            tempatLahir: String(row.tempatLahir || row.TempatLahir || 'Subang').trim(),
+                            tglLahir: String(row.tglLahir || row.TglLahir || '2009-01-01').trim(),
+                            tahunLulus: String(row.tahunLulus || row.TahunLulus || '2026').trim(),
+                            kelas: String(row.kelas || row.Kelas || 'IX-A').trim(),
+                            ijazahName: `IJAZAH_${nisn}.pdf`,
+                            ijazahData: null,
+                            transkripName: `TRANSKRIP_${nisn}.pdf`,
+                            transkripData: null,
+                            fotoName: `FOTO_${nisn}.jpg`,
+                            fotoData: null
+                        });
+                        added++;
+                    });
+                    saveLocal();
+                    showToast(`${added} data alumni baru berhasil diimpor dari Excel!`, added > 0 ? 'success' : 'info');
+                } catch (err) {
+                    showToast('Gagal membaca file Excel. Pastikan format sesuai template.', 'error');
+                }
+                event.target.value = '';
+            };
+            reader.readAsArrayBuffer(file);
         }
 
         function downloadCsvTemplate() {
